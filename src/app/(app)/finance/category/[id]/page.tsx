@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { getCategoryReportData, getFinanceDashboard } from "@/lib/dal/finance";
-import { buildCategoryBoardRows, monthKey, resolveReportMonth } from "@/lib/finance-logic";
+import { getCategoryReportData } from "@/lib/dal/finance";
+import { monthKey, resolveReportMonth } from "@/lib/finance-logic";
 import { CategoryReportView } from "@/components/finance/category-report";
 
 export const metadata = {
@@ -32,24 +32,6 @@ export default async function FinanceCategoryPage({
 
   const month = resolveReportMonth(data.entries, requested);
 
-  // Siblings come from the whole ledger, so the comparison at the foot of the
-  // page is measured against the same month as everything above it. A second
-  // scoped read would be the only reason this page needed two queries.
-  const dashboard = await getFinanceDashboard({ month });
-
-  const allBoards = buildCategoryBoardRows(
-    dashboard.categories,
-    dashboard.allTime,
-    month,
-    dashboard.accounts
-  );
-
-  // The book this category belongs to, summed for the month and including the
-  // category itself — that is the denominator its share is measured against.
-  const bookTotal = allBoards
-    .filter((entry) => entry.kind === data.category!.kind)
-    .reduce((sum, entry) => sum + entry.monthValue, 0);
-
   return (
     <CategoryReportView
       category={{
@@ -66,8 +48,6 @@ export default async function FinanceCategoryPage({
       month={month}
       holdings={data.holdings}
       openingBalance={data.openingBalance}
-      siblings={allBoards.filter((entry) => entry.id !== id)}
-      bookTotal={bookTotal}
     />
   );
 }

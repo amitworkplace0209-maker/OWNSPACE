@@ -33,6 +33,7 @@ export function CategoryBoard({
   month,
   activeId,
   compact = false,
+  showFigures = true,
   readOnly = false,
   onCreate,
   emptyAction,
@@ -41,6 +42,8 @@ export function CategoryBoard({
   month: string;
   activeId?: string;
   compact?: boolean;
+  /** Hide per-category accounting figures on the overview page. */
+  showFigures?: boolean;
   readOnly?: boolean;
   onCreate?: () => void;
   /** Replaces the default empty state — used when the user has categories but has unpinned them all. */
@@ -100,7 +103,7 @@ export function CategoryBoard({
           const Icon = meta?.icon ?? Wallet;
           // The book total is the denominator for every tile inside it, which is
           // what makes "34% of the house" mean something.
-          const bookTotal = book.items.reduce((sum, item) => sum + item.monthValue, 0);
+          const bookTotal = showFigures ? book.items.reduce((sum, item) => sum + item.monthValue, 0) : 0;
 
           return (
             <section key={book.key} className="flex flex-col gap-3">
@@ -110,9 +113,7 @@ export function CategoryBoard({
                 </span>
                 <h3 className="text-sm font-semibold">{meta?.label ?? "Other"}</h3>
                 <span className="text-xs text-muted-foreground">{meta?.short ?? "Custom"}</span>
-                <span className="ml-auto text-xs text-muted-foreground">
-                  {formatCurrency(bookTotal, CURRENCY, { compact: true })} this month
-                </span>
+                {showFigures ? <span className="ml-auto text-xs text-muted-foreground">{formatCurrency(bookTotal, CURRENCY, { compact: true })} this month</span> : null}
               </header>
 
               {meta && !compact ? (
@@ -127,12 +128,13 @@ export function CategoryBoard({
               >
                 {book.items
                   .slice()
-                  .sort((a, b) => b.monthValue - a.monthValue)
+                  .sort((a, b) => showFigures ? b.monthValue - a.monthValue : a.name.localeCompare(b.name))
                   .map((entry) => (
                     <CategoryTile
                       key={entry.id}
                       entry={entry}
                       bookTotal={bookTotal}
+                      showFigures={showFigures}
                       active={entry.id === activeId}
                       readOnly={readOnly}
                       onEdit={() => setEditing(entry)}
@@ -181,6 +183,7 @@ export function CategoryBoard({
 function CategoryTile({
   entry,
   bookTotal,
+  showFigures,
   active,
   readOnly,
   onEdit,
@@ -188,6 +191,7 @@ function CategoryTile({
 }: {
   entry: CategoryBoardEntry;
   bookTotal: number;
+  showFigures: boolean;
   active: boolean;
   readOnly: boolean;
   onEdit: () => void;
@@ -235,15 +239,13 @@ function CategoryTile({
           </span>
           <div className="min-w-0 flex-1">
             <CardTitle className="truncate text-sm">{entry.name}</CardTitle>
-            <CardDescription className="text-[11px]">
-              {headlineLabel} this month
-            </CardDescription>
+            <CardDescription className="text-[11px]">{showFigures ? `${headlineLabel} this month` : "Open the category dashboard"}</CardDescription>
           </div>
         </div>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-2.5">
-        <div>
+        {showFigures ? <div>
           <p
             className={cn(
               "text-xl font-semibold tabular-nums",
@@ -281,10 +283,10 @@ function CategoryTile({
               <span>· {entry.transactionCount} txns</span>
             ) : null}
           </div>
-        </div>
+        </div> : null}
 
         {/* Share bar. Only drawn when there is a book to be a share of. */}
-        {bookTotal > 0 && entry.monthValue > 0 ? (
+        {showFigures && bookTotal > 0 && entry.monthValue > 0 ? (
           <div className="h-1.5 overflow-hidden rounded-full bg-muted">
             <div
               className="h-full rounded-full transition-all"
@@ -296,9 +298,9 @@ function CategoryTile({
           </div>
         ) : null}
 
-        <p className="text-[11px] text-muted-foreground">
+        {showFigures ? <p className="text-[11px] text-muted-foreground">
           Year {formatCurrency(entry.yearValue, CURRENCY, { compact: true })}
-        </p>
+        </p> : null}
 
         <div className="flex items-center gap-1 border-t pt-2">
           <Button
@@ -310,7 +312,7 @@ function CategoryTile({
             Open report
             <ChevronRight className="size-3.5" />
           </Button>
-          {isAccount && !readOnly ? (
+          {showFigures && isAccount && !readOnly ? (
             <Button
               variant="ghost"
               size="sm"

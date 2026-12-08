@@ -28,10 +28,6 @@ import {
 } from "@/components/ui/card";
 import { StatCard } from "@/components/shared/stat-card";
 import { BalanceLineChart, DailySpendChart, MonthlyTrendChart } from "@/components/finance/finance-charts";
-import {
-  CategoryBoard,
-  type CategoryBoardEntry,
-} from "@/components/finance/category-board";
 import { CategoryFormDialog, OpeningBalanceDialog } from "@/components/finance/category-dialogs";
 import { CategoryExtras } from "@/components/finance/category-extras";
 import { FinanceExportButtons } from "@/components/finance/finance-xlsx";
@@ -73,8 +69,6 @@ export function CategoryReportView({
   month,
   holdings,
   openingBalance,
-  siblings,
-  bookTotal,
   readOnly = false,
 }: {
   category: { id: string; name: string; kind: FinanceKind | null; color: string | null; icon: string | null; type: string; notes?: string };
@@ -83,19 +77,13 @@ export function CategoryReportView({
   month: string;
   holdings: FinanceHolding[];
   openingBalance: number;
-  /** Every other category, for the side-by-side comparison at the foot. */
-  siblings: CategoryBoardEntry[];
-  /**
-   * This category's own kind, summed for the month — including this category.
-   * The share is "how much of the book", so leaving the category itself out
-   * would report 100% for a book that contains nothing else.
-   */
-  bookTotal: number;
   readOnly?: boolean;
 }) {
   const router = useRouter();
   const [editing, setEditing] = React.useState(false);
   const [balanceOpen, setBalanceOpen] = React.useState(false);
+  const [totalsOpen, setTotalsOpen] = React.useState(true);
+  const [totalsMode, setTotalsMode] = React.useState<"year" | "all">("year");
 
   // A navigation rather than local state, for the same reason as the main page:
   // the tiles in the comparison board are built server-side for one month, and a
@@ -118,9 +106,9 @@ export function CategoryReportView({
         color: category.color,
         month: activeMonth,
         year: activeMonth.slice(0, 4),
-        shareBase: bookTotal,
+        shareBase: 0,
       }),
-    [entries, category.id, category.name, category.color, activeMonth, bookTotal]
+    [entries, category.id, category.name, category.color, activeMonth]
   );
 
   const year = React.useMemo(() => buildYearSummary(entries, report.year), [entries, report.year]);
@@ -140,6 +128,13 @@ export function CategoryReportView({
   const portfolio = React.useMemo(() => summarisePortfolio(holdings), [holdings]);
 
   const availableMonths = React.useMemo(() => monthsWithData(entries), [entries]);
+  const allTime = React.useMemo(() => entries.reduce((total, entry) => {
+    const amount = Number(entry.amount) || 0;
+    if (entry.type === "income") total.income += amount;
+    else total.expense += amount;
+    total.count += 1;
+    return total;
+  }, { income: 0, expense: 0, count: 0 }), [entries]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -236,7 +231,7 @@ export function CategoryReportView({
           <Button
             size="sm"
             onClick={() => {
-              router.push(`/finance?month=${activeMonth}&new=1&category=${category.id}`);
+              router.push(`/finance?month=${activeMonth}&view=workspace&new=1&category=${category.id}`);
             }}
           >
             <Plus /> Add transaction
@@ -255,8 +250,8 @@ export function CategoryReportView({
         year={year}
       />
 
-      {/* Monthly and yearly, side by side, from the same rows. */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* This month's figures live here, on this category's own dashboard. */}
+      <div className="grid gap-4">
         <PeriodCard
           title="This month"
           caption={monthLabel(activeMonth)}
@@ -266,16 +261,43 @@ export function CategoryReportView({
           share={report.current.share}
           trend={report.current.trend}
         />
-        <PeriodCard
-          title="This year"
-          caption={report.year}
-          income={report.yearly.income}
-          expense={report.yearly.expense}
-          count={report.yearly.transactionCount}
-          share={null}
-          trend={null}
-        />
       </div>
+
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-sm">Yearly and total history</CardTitle>
+            <CardDescription>Income adds, expenses subtract, and net is calculated automatically.</CardDescription>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => setTotalsOpen((open) => !open)}>
+            {totalsOpen ? "Hide totals" : "Show totals"}
+          </Button>
+        </CardHeader>
+        {totalsOpen ? <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant={totalsMode === "year" ? "default" : "outline"} onClick={() => setTotalsMode("year")}>Year by month</Button>
+            <Button size="sm" variant={totalsMode === "all" ? "default" : "outline"} onClick={() => setTotalsMode("all")}>All time</Button>
+          </div>
+          {totalsMode === "year" ? <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <FlowTotal label={`${report.year} income`} amount={year.income} positive />
+              <FlowTotal label={`${report.year} expenses`} amount={year.expense} displayAmount={-year.expense} />
+              <FlowTotal label={`${report.year} net`} amount={year.net} displayAmount={year.net} />
+            </div>
+            <div className="overflow-x-auto rounded-xl border">
+              <table className="w-full min-w-[620px] text-sm">
+                <thead><tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground"><th className="px-3 py-2">Month</th><th className="px-3 py-2 text-right">Income (+)</th><th className="px-3 py-2 text-right">Expenses (−)</th><th className="px-3 py-2 text-right">Net (+/−)</th><th className="px-3 py-2 text-right">Entries</th></tr></thead>
+                <tbody>{year.months.map((bucket) => <tr key={bucket.month} className="border-b last:border-0"><td className="px-3 py-2">{monthLabel(bucket.month)}</td><td className="px-3 py-2 text-right tabular-nums text-success">{formatSignedCurrency(bucket.income, CURRENCY)}</td><td className="px-3 py-2 text-right tabular-nums text-destructive">{formatSignedCurrency(-bucket.expense, CURRENCY)}</td><td className={cn("px-3 py-2 text-right tabular-nums font-medium", bucket.net >= 0 ? "text-success" : "text-destructive")}>{formatSignedCurrency(bucket.net, CURRENCY)}</td><td className="px-3 py-2 text-right tabular-nums">{bucket.transactionCount}</td></tr>)}</tbody>
+              </table>
+            </div>
+          </> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <FlowTotal label="All time income" amount={allTime.income} positive />
+            <FlowTotal label="All time expenses" amount={allTime.expense} displayAmount={-allTime.expense} />
+            <FlowTotal label="All time net" amount={allTime.income - allTime.expense} displayAmount={allTime.income - allTime.expense} />
+            <FlowTotal label="Total entries" amount={allTime.count} />
+          </div>}
+        </CardContent> : null}
+      </Card>
 
       {/* The chart card. What it draws depends on what the category *is*. */}
       <Card>
@@ -385,31 +407,11 @@ export function CategoryReportView({
         </CardContent>
       </Card>
 
-      {/* Where this category sits among its siblings. */}
-      {siblings.length > 1 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">
-              {meta ? `${meta.label} side by side` : "Similar categories"}
-            </CardTitle>
-            <CardDescription>Same month, same data</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <CategoryBoard
-              entries={siblings}
-              month={activeMonth}
-              activeId={category.id}
-              compact
-            />
-          </CardContent>
-        </Card>
-      ) : null}
-
       <CategoryFormDialog
         key={category.id}
         open={editing}
         onOpenChange={setEditing}
-        existingNames={siblings.map((entry) => entry.name).concat(category.name)}
+        existingNames={[category.name]}
         category={{
           id: category.id,
           name: category.name,
@@ -696,6 +698,18 @@ function PeriodCard({
         ) : null}
       </CardContent>
     </Card>
+  );
+}
+
+function FlowTotal({ label, amount, displayAmount = amount, positive = displayAmount >= 0 }: { label: string; amount: number; displayAmount?: number; positive?: boolean }) {
+  const isCount = label === "Total entries";
+  return (
+    <div className="rounded-xl border bg-card p-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={cn("mt-1 text-lg font-semibold tabular-nums", positive ? "text-success" : "text-destructive")}>
+        {isCount ? formatNumber(amount) : formatSignedCurrency(displayAmount, CURRENCY)}
+      </p>
+    </div>
   );
 }
 

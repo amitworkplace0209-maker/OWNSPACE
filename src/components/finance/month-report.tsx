@@ -307,6 +307,7 @@ export function MonthReportView({
         <CategoryBoard
           entries={board}
           month={activeMonth}
+          showFigures={false}
           readOnly={readOnly}
           onCreate={() => setCreating(true)}
           emptyAction={

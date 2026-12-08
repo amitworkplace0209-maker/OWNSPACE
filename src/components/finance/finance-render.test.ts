@@ -294,8 +294,6 @@ describe("finance reports render", () => {
           month: "2026-02",
           holdings: [],
           openingBalance: item.opening,
-          siblings: [],
-          bookTotal: 0,
         })
       );
       expect(html).toContain(item.category.name);
@@ -310,8 +308,6 @@ describe("finance reports render", () => {
         month: "2026-02",
         holdings: [],
         openingBalance: 0,
-        siblings: [],
-        bookTotal: 0,
       })
     );
     expect(html).toContain("Brand new");
@@ -328,8 +324,6 @@ describe("finance reports render", () => {
           { id: "h2", user_id: "u1", symbol: "PPF", name: null, quantity: 1, buy_price: 50000, current_price: null, currency: "INR", notes: null, acquired_on: null, category_id: "mf", created_at: "", updated_at: "" },
         ],
         openingBalance: 0,
-        siblings: [],
-        bookTotal: 0,
       })
     );
     expect(html).toContain("Nippon Index");
