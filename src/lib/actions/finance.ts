@@ -38,7 +38,7 @@ export async function createFinanceCategoryAction(
     // A user-made category is never `is_system`, whatever the form says: that
     // flag exists so "reset to defaults" can tell the two apart, and letting a
     // hidden field set it would let one row impersonate a seeded one.
-    .insert({ ...parsed.data, user_id: user.id, is_system: false })
+    .insert({ ...parsed.data, user_id: user.id, is_system: false, is_pinned: true })
     .select("id")
     .single();
   if (error) return { error: friendlyError(error, "Could not create the category.") };
@@ -75,6 +75,39 @@ export async function updateFinanceCategoryAction(
 
   revalidateFinancePaths();
   return { data: { id: categoryId } };
+}
+
+export async function saveFinanceCategoryNotesAction(categoryId: string, _prev: FinanceFormState, formData: FormData): Promise<FinanceFormState> {
+  const user = await getUserOrRedirect();
+  const notes = String(formData.get("notes") ?? "").trim();
+  if (notes.length > 5000) return { error: "Notes must be 5,000 characters or fewer." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("finance_categories").update({ notes }).eq("user_id", user.id).eq("id", categoryId);
+  if (error) return { error: friendlyError(error, "Could not save category notes.") };
+  revalidateFinancePaths();
+  return { data: { id: categoryId } };
+}
+
+export async function createFinanceCategoryReminderAction(categoryId: string, _prev: FinanceFormState, formData: FormData): Promise<FinanceFormState> {
+  const user = await getUserOrRedirect();
+  const title = String(formData.get("title") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const localDate = String(formData.get("remind_at") ?? "").trim();
+  if (!title || title.length > 120) return { error: "Enter a reminder title (up to 120 characters)." };
+  if (description.length > 1000) return { error: "Reminder notes must be 1,000 characters or fewer." };
+  const remindAt = new Date(localDate);
+  if (!localDate || Number.isNaN(remindAt.getTime()) || remindAt.getTime() <= Date.now()) return { error: "Choose a future date and time for this reminder." };
+  const supabase = await createClient();
+  const { data: category } = await supabase.from("finance_categories").select("id").eq("user_id", user.id).eq("id", categoryId).maybeSingle();
+  if (!category) return { error: "This finance category could not be found." };
+  const { data, error } = await supabase.from("reminders").insert({
+    user_id: user.id, finance_category_id: categoryId, type: "reminder", title,
+    description: description || null, remind_at: remindAt.toISOString(), status: "pending",
+    is_enabled: true, priority: "high", notification_channels: ["in_app", "push"],
+  }).select("id").single();
+  if (error) return { error: friendlyError(error, "Could not create the finance reminder.") };
+  revalidateFinancePaths(); revalidatePath("/reminders");
+  return { data: { id: data.id } };
 }
 
 /**

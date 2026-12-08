@@ -59,7 +59,9 @@ export default async function FinanceCategoryPage({
         color: data.category.color,
         icon: data.category.icon,
         type: data.category.type,
+        notes: data.category.notes ?? "",
       }}
+      reminders={data.reminders}
       entries={data.entries}
       month={month}
       holdings={data.holdings}

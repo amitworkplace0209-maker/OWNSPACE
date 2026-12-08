@@ -33,6 +33,8 @@ import {
   type CategoryBoardEntry,
 } from "@/components/finance/category-board";
 import { CategoryFormDialog, OpeningBalanceDialog } from "@/components/finance/category-dialogs";
+import { CategoryExtras } from "@/components/finance/category-extras";
+import { FinanceExportButtons } from "@/components/finance/finance-xlsx";
 import {
   buildAccountSummary,
   buildCategoryReport,
@@ -66,6 +68,7 @@ const CURRENCY = "INR";
  */
 export function CategoryReportView({
   category,
+  reminders = [],
   entries,
   month,
   holdings,
@@ -74,7 +77,8 @@ export function CategoryReportView({
   bookTotal,
   readOnly = false,
 }: {
-  category: { id: string; name: string; kind: FinanceKind | null; color: string | null; icon: string | null; type: string };
+  category: { id: string; name: string; kind: FinanceKind | null; color: string | null; icon: string | null; type: string; notes?: string };
+  reminders?: Array<{ id: string; title: string; description: string | null; remind_at: string; priority: string | null }>;
   entries: LedgerEntry[];
   month: string;
   holdings: FinanceHolding[];
@@ -186,6 +190,10 @@ export function CategoryReportView({
           ) : null}
         </div>
       </div>
+
+      <CategoryExtras categoryId={category.id} notes={category.notes ?? ""} reminders={reminders} />
+
+      <FinanceExportButtons entries={entries} month={activeMonth} label={category.name} openingBalance={openingBalance} />
 
       {/* Month navigation — the same one the main page uses, so switching month
           behaves identically in both places. */}

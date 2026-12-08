@@ -401,7 +401,7 @@ export const getCategoryReportData = cache(
     const supabase = await createClient();
     const month = options.month ?? monthKey();
 
-    const [category, accounts, holdings, entries] = await Promise.all([
+    const [category, accounts, holdings, entries, reminders] = await Promise.all([
       getFinanceCategory(categoryId),
       getFinanceAccounts(),
       getHoldings(),
@@ -426,6 +426,13 @@ export const getCategoryReportData = cache(
           return { ...transaction, amount: Number(transaction.amount) };
         }) as TransactionRow[];
       })(),
+      (async () => {
+        const { data } = await supabase.from("reminders")
+          .select("id, title, description, remind_at, status, priority, is_enabled")
+          .eq("user_id", user.id).eq("finance_category_id", categoryId)
+          .eq("status", "pending").eq("is_enabled", true).order("remind_at", { ascending: true });
+        return data ?? [];
+      })(),
     ]);
 
     const account = accounts.find((entry) => entry.category_id === categoryId) ?? null;
@@ -439,6 +446,7 @@ export const getCategoryReportData = cache(
       // Only an investment category has holdings; filtering here keeps the page
       // from needing to know that.
       holdings: holdings.filter((holding) => holding.category_id === categoryId),
+      reminders,
     };
   }
 );

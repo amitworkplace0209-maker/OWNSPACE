@@ -694,6 +694,7 @@ export type FinanceCategory = {
   /** Shown on the main finance page. Unpinned ones keep their own page. */
   is_pinned: boolean;
   color: string | null;
+  notes: string;
   created_at: string;
   updated_at: string;
 };

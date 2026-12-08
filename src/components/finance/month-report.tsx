@@ -25,6 +25,7 @@ import {
 import { CategoryBoard, type CategoryBoardEntry } from "@/components/finance/category-board";
 import { CategoryFormDialog } from "@/components/finance/category-dialogs";
 import { seedFinanceCategoriesAction } from "@/lib/actions/finance";
+import { FinanceExportButtons } from "@/components/finance/finance-xlsx";
 import { DEFAULT_FINANCE_CATEGORIES } from "@/config/finance-categories";
 import {
   buildMonthStatement,
@@ -137,6 +138,8 @@ export function MonthReportView({
           the most recent 20,000 and may not include the very first entries.
         </div>
       ) : null}
+
+      <FinanceExportButtons entries={entries} month={activeMonth} openingBalance={openingBalance} />
 
       {/* Month navigation. */}
       <div className="flex flex-wrap items-center justify-between gap-2">

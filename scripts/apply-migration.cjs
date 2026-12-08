@@ -162,6 +162,9 @@ const PROBES = {
   // dropped and re-created here, so it cannot be used as a probe: it would
   // report the migration as applied on a database where the constraint was
   // changed by hand and the column was never added.
+  "031_finance_category_notes_reminders.sql": `select 1 where
+    exists (select 1 from information_schema.columns where table_schema='public' and table_name='finance_categories' and column_name='notes')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='reminders' and column_name='finance_category_id')`,
   "030_login_mpin.sql": `select 1
                             from information_schema.columns
                            where table_schema='public'

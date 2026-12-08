@@ -90,6 +90,7 @@ import {
 import { formatCurrency, formatNumber, formatPercent, formatSignedCurrency } from "@/lib/format";
 import { paymentMethodLabels } from "@/config/finance";
 import { cn } from "cn";
+import { FinanceWorkspaceExportButton } from "@/components/finance/finance-xlsx";
 import {
   PAYMENT_METHODS,
   RECURRENCE_RULES,
@@ -410,6 +411,8 @@ export function FinanceWorkspace({
           </div>
         ) : null}
       </div>
+
+      <div className="flex justify-end"><FinanceWorkspaceExportButton month={activeMonth} transactions={transactions} categories={categories} budgets={budgets} bills={bills} recurring={recurring} holdings={holdings} /></div>
 
       <nav role="tablist" aria-label="Finance sections" className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-0.5 rounded-xl border bg-card p-1">
