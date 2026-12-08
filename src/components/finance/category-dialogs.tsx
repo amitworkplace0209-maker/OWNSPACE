@@ -117,177 +117,182 @@ export function CategoryFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{editing ? "Edit category" : "New category"}</DialogTitle>
+      <DialogContent className="flex max-h-[min(88dvh,800px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+        <DialogHeader className="shrink-0 items-center border-b bg-gradient-to-r from-primary/[0.07] via-card to-violet-500/[0.06] px-6 py-5 pr-12 text-center">
+          <DialogTitle className="text-lg">{editing ? "Edit category" : "New category"}</DialogTitle>
           <DialogDescription>
             Every category gets its own monthly and yearly report, whichever book it belongs to.
           </DialogDescription>
         </DialogHeader>
 
-        <form action={formAction} className="flex flex-col gap-4">
-          {!editing ? (
-            <PredefinedCategoryPicker
-              // A category the user already has is shown as taken rather than
-              // hidden, so the list still reads as the full starter set and it is
-              // obvious why a name is unavailable.
-              existing={existing}
-              onPick={(preset) => {
-                setKind(preset.kind);
-                setType(preset.type);
-                setIcon(preset.icon);
-                setName(preset.name);
-                setColor(preset.color);
-              }}
-            />
-          ) : null}
+        <form action={formAction} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+            <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
+              {!editing ? (
+                <PredefinedCategoryPicker
+                  // A category the user already has is shown as taken rather than
+                  // hidden, so the list still reads as the full starter set and it is
+                  // obvious why a name is unavailable.
+                  existing={existing}
+                  onPick={(preset) => {
+                    setKind(preset.kind);
+                    setType(preset.type);
+                    setIcon(preset.icon);
+                    setName(preset.name);
+                    setColor(preset.color);
+                  }}
+                />
+              ) : null}
 
-          <div className="flex items-center gap-2">
-            <span className="h-px flex-1 bg-border" />
-            <span className="text-[11px] tracking-wide text-muted-foreground uppercase">
-              {editing ? "Details" : "Ya apna banao"}
-            </span>
-            <span className="h-px flex-1 bg-border" />
+              <div className="flex items-center gap-2">
+                <span className="h-px flex-1 bg-border" />
+                <span className="text-[11px] tracking-wide text-muted-foreground uppercase">
+                  {editing ? "Details" : "Ya apna banao"}
+                </span>
+                <span className="h-px flex-1 bg-border" />
+              </div>
+
+              <FormField label="Name" htmlFor="cat-name" error={state.error}>
+                <Input
+                  id="cat-name"
+                  name="name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="e.g. Ghar ka kirana"
+                  required
+                  autoFocus
+                />
+              </FormField>
+
+              <FormField
+                label="Which book"
+                hint="Decides the report — balance, portfolio, what's owed, or plain spending"
+              >
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                  {BOOK_CHOICES.map((value) => {
+                    const Icon = BOOK_ICONS[value];
+                    const active = kind === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => chooseKind(value)}
+                        aria-pressed={active}
+                        className={cn(
+                          "flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition",
+                          active
+                            ? "border-primary bg-primary/10 text-foreground"
+                            : "hover:bg-accent/50"
+                        )}
+                      >
+                        <Icon className="size-4 shrink-0 text-primary" />
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{KIND_META[value].short}</span>
+                          <span className="block truncate text-[10px] text-muted-foreground">
+                            {KIND_META[value].label}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <input type="hidden" name="kind" value={kind} />
+              </FormField>
+
+              {kind ? (
+                <FormField label="Counts as">
+                  <div className="flex gap-1.5">
+                    {(["expense", "income", "account"] as const)
+                      // `account` only makes sense for a book that holds money, so it
+                      // is not offered for the others.
+                      .filter((value) => value !== "account" || kind === "cash_bank")
+                      .map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => setType(value)}
+                          aria-pressed={type === value}
+                          className={cn(
+                            "flex-1 rounded-lg border px-3 py-1.5 text-xs font-medium transition",
+                            type === value
+                              ? value === "income"
+                                ? "border-success/40 bg-success/10 text-success"
+                                : value === "expense"
+                                  ? "border-destructive/40 bg-destructive/10 text-destructive"
+                                  : "border-primary/40 bg-primary/10 text-primary"
+                              : "hover:bg-accent/50"
+                          )}
+                        >
+                          {value === "account" ? "Account (in & out)" : value === "income" ? "Income" : "Expense"}
+                        </button>
+                      ))}
+                  </div>
+                  <input type="hidden" name="type" value={type} />
+                </FormField>
+              ) : (
+                <>
+                  <FormField label="Counts as">
+                    <select
+                      name="type"
+                      value={type}
+                      onChange={(event) => setType(event.target.value as FinanceCategoryType)}
+                      className={selectClass}
+                    >
+                      <option value="expense">Expense</option>
+                      <option value="income">Income</option>
+                    </select>
+                  </FormField>
+                  <input type="hidden" name="kind" value="" />
+                </>
+              )}
+
+              <FormField label="Colour" hint="Used by the charts">
+                <div className="flex items-center gap-2">
+                  <Input
+                    name="color"
+                    type="color"
+                    value={color}
+                    onChange={(event) => setColor(event.target.value)}
+                    className="h-9 w-16 p-1"
+                  />
+                  <span className="text-xs text-muted-foreground">{color}</span>
+                </div>
+              </FormField>
+
+              <FormField label="Icon">
+                <div className="grid grid-cols-9 gap-1">
+                  {CATEGORY_ICON_CHOICES.map((name) => {
+                    const Icon = CATEGORY_ICONS[name] ?? FALLBACK_CATEGORY_ICON;
+                    const active = icon === name;
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        onClick={() => setIcon(active ? "" : name)}
+                        aria-pressed={active}
+                        aria-label={name}
+                        title={name}
+                        className={cn(
+                          "flex size-8 items-center justify-center rounded-lg border transition",
+                          active ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent/50"
+                        )}
+                      >
+                        <Icon className="size-4" />
+                      </button>
+                    );
+                  })}
+                </div>
+                <input type="hidden" name="icon" value={icon} />
+              </FormField>
+
+            </div>
           </div>
 
-          <FormField label="Name" htmlFor="cat-name" error={state.error}>
-            <Input
-              id="cat-name"
-              name="name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="e.g. Ghar ka kirana"
-              required
-              autoFocus
-            />
-          </FormField>
-
-          <FormField
-            label="Which book"
-            hint="Decides the report — balance, portfolio, what's owed, or plain spending"
-          >
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-              {BOOK_CHOICES.map((value) => {
-                const Icon = BOOK_ICONS[value];
-                const active = kind === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => chooseKind(value)}
-                    aria-pressed={active}
-                    className={cn(
-                      "flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition",
-                      active
-                        ? "border-primary bg-primary/10 text-foreground"
-                        : "hover:bg-accent/50"
-                    )}
-                  >
-                    <Icon className="size-4 shrink-0 text-primary" />
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{KIND_META[value].short}</span>
-                      <span className="block truncate text-[10px] text-muted-foreground">
-                        {KIND_META[value].label}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <input type="hidden" name="kind" value={kind} />
-          </FormField>
-
-          {kind ? (
-            <FormField label="Counts as">
-              <div className="flex gap-1.5">
-                {(["expense", "income", "account"] as const)
-                  // `account` only makes sense for a book that holds money, so it
-                  // is not offered for the others.
-                  .filter((value) => value !== "account" || kind === "cash_bank")
-                  .map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => setType(value)}
-                      aria-pressed={type === value}
-                      className={cn(
-                        "flex-1 rounded-lg border px-3 py-1.5 text-xs font-medium transition",
-                        type === value
-                          ? value === "income"
-                            ? "border-success/40 bg-success/10 text-success"
-                            : value === "expense"
-                              ? "border-destructive/40 bg-destructive/10 text-destructive"
-                              : "border-primary/40 bg-primary/10 text-primary"
-                          : "hover:bg-accent/50"
-                      )}
-                    >
-                      {value === "account" ? "Account (in & out)" : value === "income" ? "Income" : "Expense"}
-                    </button>
-                  ))}
-              </div>
-              <input type="hidden" name="type" value={type} />
-            </FormField>
-          ) : (
-            <>
-              <FormField label="Counts as">
-                <select
-                  name="type"
-                  value={type}
-                  onChange={(event) => setType(event.target.value as FinanceCategoryType)}
-                  className={selectClass}
-                >
-                  <option value="expense">Expense</option>
-                  <option value="income">Income</option>
-                </select>
-              </FormField>
-              <input type="hidden" name="kind" value="" />
-            </>
-          )}
-
-          <FormField label="Colour" hint="Used by the charts">
-            <div className="flex items-center gap-2">
-              <Input
-                name="color"
-                type="color"
-                value={color}
-                onChange={(event) => setColor(event.target.value)}
-                className="h-9 w-16 p-1"
-              />
-              <span className="text-xs text-muted-foreground">{color}</span>
-            </div>
-          </FormField>
-
-          <FormField label="Icon">
-            <div className="grid grid-cols-9 gap-1">
-              {CATEGORY_ICON_CHOICES.map((name) => {
-                const Icon = CATEGORY_ICONS[name] ?? FALLBACK_CATEGORY_ICON;
-                const active = icon === name;
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => setIcon(active ? "" : name)}
-                    aria-pressed={active}
-                    aria-label={name}
-                    title={name}
-                    className={cn(
-                      "flex size-8 items-center justify-center rounded-lg border transition",
-                      active ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent/50"
-                    )}
-                  >
-                    <Icon className="size-4" />
-                  </button>
-                );
-              })}
-            </div>
-            <input type="hidden" name="icon" value={icon} />
-          </FormField>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+          <div className="flex shrink-0 justify-center gap-3 border-t bg-muted/40 px-5 py-4 sm:px-7">
+            <Button type="button" variant="outline" className="min-w-32" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" className="min-w-40 shadow-md shadow-primary/20" disabled={pending}>
               {pending ? "Saving…" : editing ? "Save changes" : "Add category"}
             </Button>
           </div>
