@@ -27,8 +27,10 @@ import { PanelLeftIcon } from "lucide-react"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_WIDTH = "16rem"
-const SIDEBAR_WIDTH_MOBILE = "18rem"
+// Compact icon-and-label rail, matching the narrow navigation shown in the
+// reference. Keep the mobile sheet the same size so it never covers the page.
+const SIDEBAR_WIDTH = "9rem"
+const SIDEBAR_WIDTH_MOBILE = "9rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 

@@ -93,14 +93,14 @@ export function AppSidebar({
               size="lg"
               render={<Link href="/dashboard" />}
               tooltip="Ownspece"
-              className="gap-2.5 px-2 py-2 transition-colors hover:bg-sidebar-accent"
+              className="gap-2 px-2 py-1.5 transition-colors hover:bg-sidebar-accent"
             >
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-[color-mix(in_oklch,var(--primary),#000_20%)] text-primary-foreground shadow-sm transition-transform duration-200 group-hover/sidebar:scale-105">
-                <Command className="size-4" />
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-[color-mix(in_oklch,var(--primary),#000_20%)] text-primary-foreground shadow-sm transition-transform duration-200 group-hover/sidebar:scale-105">
+                <Command className="size-3.5" />
               </div>
               <div className="flex flex-col gap-0.5 leading-none">
-                <span className="text-base font-semibold tracking-tight">Ownspece</span>
-                <span className="hidden text-[10px] font-medium lowercase tracking-wide text-sidebar-foreground/60 lg:block">
+                <span className="text-sm font-semibold tracking-tight">Ownspece</span>
+                <span className="hidden text-[9px] font-medium lowercase tracking-wide text-sidebar-foreground/60 lg:block">
                   Personal OS
                 </span>
               </div>
@@ -120,12 +120,12 @@ export function AppSidebar({
                   type="button"
                   aria-label="Quick add"
                   className={cn(
-                    "group/add flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-sidebar-border/60 bg-sidebar-accent/30 text-xs font-medium text-sidebar-foreground/70",
+                    "group/add flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-sidebar-border/60 bg-sidebar-accent/30 text-[10px] font-medium text-sidebar-foreground/70",
                     "transition-all duration-200 hover:border-primary/40 hover:bg-sidebar-accent hover:text-sidebar-foreground",
                     "hover:shadow-sm active:scale-[0.98]"
                   )}
                 >
-                  <Plus className="size-3.5 transition-transform duration-200 group-hover/add:rotate-90" />
+                  <Plus className="size-3 transition-transform duration-200 group-hover/add:rotate-90" />
                   <span className="lg:hidden xl:inline">Quick add</span>
                 </button>
               }
@@ -146,7 +146,7 @@ export function AppSidebar({
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>{primaryNav.label}</SidebarGroupLabel>
+          <SidebarGroupLabel className="px-2 py-1 text-[9px]">{primaryNav.label}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {primaryNav.items.map((item) => (
@@ -170,8 +170,8 @@ export function AppSidebar({
               onClick={() => setToggledOpen((open) => !open)}
               aria-expanded={moreOpen}
               className={cn(
-                "flex w-full items-center gap-1.5 rounded-md px-2 py-1",
-                "text-xs font-medium uppercase tracking-wide",
+                "flex w-full items-center gap-1 rounded-md px-2 py-1",
+                "text-[9px] font-medium uppercase tracking-wide",
                 "transition-colors hover:text-sidebar-foreground",
                 moreActive && !moreOpen ? "text-primary" : ""
               )}
@@ -179,7 +179,7 @@ export function AppSidebar({
               <span className="flex-1 text-left">{secondaryNav.label}</span>
               <ChevronDown
                 className={cn(
-                  "size-3.5 transition-transform duration-200",
+                  "size-3 transition-transform duration-200",
                   moreOpen ? "rotate-180" : ""
                 )}
               />
@@ -241,8 +241,8 @@ function NavRow({
         isActive={active}
         tooltip={item.title}
         className={cn(
-          "group/nav relative transition-all duration-200",
-          "hover:translate-x-0.5 hover:bg-sidebar-accent",
+          "group/nav relative flex h-[4.25rem] flex-col items-center justify-center gap-1 px-1 py-2 text-center transition-all duration-200",
+          "hover:bg-sidebar-accent",
           active && "hover:translate-x-0"
         )}
       >
@@ -259,12 +259,12 @@ function NavRow({
         />
         <item.icon
           className={cn(
-            "transition-transform duration-200",
-            "group-hover/nav:scale-110",
+            "size-4 transition-transform duration-200",
+            "group-hover/nav:scale-105",
             active && "text-primary"
           )}
         />
-        <span>{item.title}</span>
+        <span className="max-w-full truncate text-[10px] leading-tight">{item.title}</span>
         {badge !== null ? (
           <SidebarMenuBadge className="rounded-full bg-destructive text-destructive-foreground transition-transform duration-200 group-hover/nav:scale-105">
             {badge > 9 ? "9+" : badge}
