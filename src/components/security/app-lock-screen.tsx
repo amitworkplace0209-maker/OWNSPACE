@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   AlertTriangle,
-  ArrowRight,
-  Delete,
   Fingerprint,
   Loader2,
   Lock,
@@ -54,10 +52,8 @@ type UnlockMode = "mpin" | "device";
  *  3. **The account MPIN.** The one that travels, that works on any device,
  *     and that is the fallback when the other two are not set up.
  *
- * The keypad is a real one rather than a text field because an MPIN has no
- * letters to mistype, the OS keyboard would suggest them anyway, and a hidden
- * numeric input underneath is what makes paste and autofill possible for people
- * using a keyboard or a screen reader.
+ * The native password input uses the device's numeric keyboard on phones and
+ * accepts a physical keyboard or number pad on desktop.
  */
 export function AppLockScreen({
   userId,
@@ -131,17 +127,6 @@ export function AppLockScreen({
     ? Math.max(1, Math.ceil((lockedUntil - now) / 60_000))
     : null;
 
-  function pushDigit(digit: string) {
-    if (locked) return;
-    setError(null);
-    setPin((current) => (current.length >= MPIN_MAX ? current : current + digit));
-  }
-
-  function popDigit() {
-    setError(null);
-    setPin((current) => current.slice(0, -1));
-  }
-
   const runFingerprint = React.useCallback(async () => {
     if (fingerprinting) return;
     setFingerprinting(true);
@@ -155,8 +140,8 @@ export function AppLockScreen({
       return;
     }
 
-    // Cancelling the platform prompt is not a failure: the keypad is already
-    // on screen. The other two outcomes need a different next step.
+    // Cancelling the platform prompt is not a failure: the PIN field is ready
+    // for the device's native keyboard. The other outcomes need a different next step.
     if (result.reason === "compromised") {
       setError("Fingerprint unlock was reset after a security check. Use your MPIN.");
     } else if (result.reason === "failed") {
@@ -169,7 +154,7 @@ export function AppLockScreen({
    *
    * The prompt is the platform's own, and the user has seen it a hundred times
    * on this phone — making them tap a button first is a step, not a
-   * convenience. A refusal is not an error: the keypad is right there.
+   * convenience. A refusal is not an error: the PIN field is right there.
    */
   const triedFingerprint = React.useRef(false);
   React.useEffect(() => {
@@ -210,7 +195,7 @@ export function AppLockScreen({
 
   return (
     <div
-      className="fixed inset-0 z-100 flex flex-col items-center justify-center gap-6 bg-background px-6 py-10"
+      className="fixed inset-0 z-100 flex flex-col items-center justify-center gap-6 overflow-y-auto bg-background px-6 py-10"
       role="dialog"
       aria-modal="true"
       aria-label="Ownspece is locked"
@@ -266,19 +251,27 @@ export function AppLockScreen({
         ))}
       </div>
 
-      {/* The real input: invisible, but focusable and typable, so a hardware
-          keyboard, a paste and an autofill all work. */}
       <input
         type="password"
         inputMode="numeric"
         autoComplete="off"
         aria-label={mode === "device" ? "Device PIN" : "MPIN"}
+        disabled={locked || checking}
+        maxLength={MPIN_MAX}
+        placeholder={mode === "device" ? "Device PIN" : "Enter MPIN"}
+        enterKeyHint="go"
         value={pin}
-        onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, MPIN_MAX))}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") void submit();
+        onChange={(event) => {
+          setError(null);
+          setPin(event.target.value.replace(/\D/g, "").slice(0, MPIN_MAX));
         }}
-        className="h-px w-px opacity-0"
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            void submit();
+          }
+        }}
+        className="h-12 w-full max-w-xs rounded-lg border border-input bg-background px-3 text-center text-lg tracking-[0.35em] outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-60"
       />
 
       {error ? (
@@ -309,41 +302,10 @@ export function AppLockScreen({
           </Button>
         </div>
       ) : (
-        <div className="grid w-full max-w-[15rem] grid-cols-3 gap-2.5">
-          {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
-            <KeypadButton key={digit} onClick={() => pushDigit(digit)} disabled={checking}>
-              {digit}
-            </KeypadButton>
-          ))}
-
-          {/* The bottom-left cell is where the fingerprint button used to sit. It
-              is a spacer now: the keypad stays a 3x4 grid so the numbers never
-              move, which matters more on a lock screen than on any other
-              screen — and the fingerprint has a home above the dots, where a
-              thumb expects it. */}
-          <span aria-hidden="true" />
-
-          <KeypadButton onClick={popDigit} disabled={checking} label="Delete last digit">
-            <Delete className="size-5" />
-          </KeypadButton>
-
-          <KeypadButton onClick={() => pushDigit("0")} disabled={checking}>
-            0
-          </KeypadButton>
-
-          <KeypadButton
-            onClick={() => void submit()}
-            disabled={!canSubmit || checking}
-            tone="primary"
-            label="Unlock"
-          >
-            {checking ? (
-              <Loader2 className="size-5 animate-spin" />
-            ) : (
-              <ArrowRight className="size-5" />
-            )}
-          </KeypadButton>
-        </div>
+        <Button className="w-full max-w-xs" onClick={() => void submit()} disabled={!canSubmit || checking}>
+          {checking ? <Loader2 className="animate-spin" /> : null}
+          Unlock
+        </Button>
       )}
 
       {/* The other ways in. Only shown when they exist — a link to a device PIN
@@ -506,39 +468,6 @@ async function isFingerprintUsable(): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-function KeypadButton({
-  children,
-  onClick,
-  disabled,
-  label,
-  tone = "default",
-}: {
-  children: React.ReactNode;
-  onClick: () => void;
-  disabled?: boolean;
-  label?: string;
-  tone?: "default" | "primary";
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      className={cn(
-        "flex h-14 items-center justify-center rounded-xl text-xl font-medium transition-all duration-150",
-        "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-        "active:scale-95 disabled:pointer-events-none disabled:opacity-40",
-        tone === "primary"
-          ? "bg-primary text-primary-foreground hover:bg-primary/85 hover:shadow-md"
-          : "border border-border bg-card hover:border-primary/40 hover:bg-accent hover:shadow-sm"
-      )}
-    >
-      {children}
-    </button>
-  );
 }
 
 /** Shown while the lock state is being read, before anything else renders. */

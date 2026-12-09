@@ -100,7 +100,7 @@ export const bottomNav: NavItem[] = [
   { title: "Projects", href: "/projects", icon: FolderKanban },
   { title: "Tasks", href: "/tasks", icon: CheckSquare },
   { title: "Reminders", href: "/reminders", icon: AlarmClock },
-  { title: "More", href: "/settings", icon: Settings },
+  { title: "Finance", href: "/finance", icon: Wallet },
 ];
 
 export const allNavItems: NavItem[] = [...primaryNav.items, ...secondaryNav.items];

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { bottomNav } from "@/config/navigation";
-import { useSidebar } from "@/components/ui/sidebar";
 import { cn } from "cn";
 
 function isActivePath(pathname: string, href: string) {
@@ -23,7 +22,6 @@ function isActivePath(pathname: string, href: string) {
  */
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const { setOpenMobile } = useSidebar();
 
   return (
     <nav
@@ -33,7 +31,7 @@ export function MobileBottomNav() {
       <div className="safe-b">
         <ul className="flex h-15 items-stretch justify-around">
           {bottomNav.map((item) => {
-            const active = item.title === "More" ? false : isActivePath(pathname, item.href);
+            const active = isActivePath(pathname, item.href);
 
             const content = (
               <>
@@ -59,24 +57,13 @@ export function MobileBottomNav() {
 
             return (
               <li key={item.title} className="flex flex-1">
-                {item.title === "More" ? (
-                  <button
-                    type="button"
-                    onClick={() => setOpenMobile(true)}
-                    aria-label="Open navigation menu"
-                    className={cn(className, "w-full")}
-                  >
-                    {content}
-                  </button>
-                ) : (
-                  <Link
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(className, "w-full")}
-                  >
-                    {content}
-                  </Link>
-                )}
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(className, "w-full")}
+                >
+                  {content}
+                </Link>
               </li>
             );
           })}

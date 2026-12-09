@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 import {
-  ChevronDown,
   Command,
   FolderKanban,
   CheckSquare,
@@ -13,14 +12,13 @@ import {
   AlarmClock,
   Plus,
 } from "lucide-react";
-import { primaryNav, secondaryNav, type NavItem } from "@/config/navigation";
+import { allNavItems, type NavItem } from "@/config/navigation";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -55,11 +53,6 @@ function isActivePath(pathname: string, href: string) {
   return pathname.startsWith(href);
 }
 
-/** Where a buried item sits inside "More", so the section can reveal itself. */
-function indexInSecondary(href: string): number {
-  return secondaryNav.items.findIndex((item) => item.href === href);
-}
-
 export function AppSidebar({
   user,
   unreadCount = 0,
@@ -68,21 +61,6 @@ export function AppSidebar({
   unreadCount?: number;
 }) {
   const pathname = usePathname();
-
-  // Open by default on desktop, closed by default on a phone — which is the
-  // whole reason the section exists. Twenty items visible on a 390px screen is
-  // what made the sidebar feel like too much; a folded section is not.
-  const [toggledOpen, setToggledOpen] = React.useState(false);
-
-  const activeInMore = indexInSecondary(pathname);
-  const moreActive = activeInMore >= 0;
-
-  // Derived, not synced: if the current page lives in the folded list the section
-  // shows itself, so landing on /analytics from a deep link does not reveal a
-  // closed section with the highlighted item invisibly inside it. Deriving beats
-  // an effect that would set state on every navigation and re-render the sidebar
-  // to say what a `||` could have said for free.
-  const moreOpen = toggledOpen || moreActive;
 
   return (
     <Sidebar collapsible="icon" className="group/sidebar">
@@ -145,11 +123,10 @@ export function AppSidebar({
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel className="px-2 py-1 text-[9px]">{primaryNav.label}</SidebarGroupLabel>
+        <SidebarGroup className="p-1">
           <SidebarGroupContent>
             <SidebarMenu>
-              {primaryNav.items.map((item) => (
+              {allNavItems.map((item) => (
                 <NavRow
                   key={item.href}
                   item={item}
@@ -162,56 +139,10 @@ export function AppSidebar({
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-
-        <SidebarGroup>
-          <SidebarGroupLabel className="p-0">
-            <button
-              type="button"
-              onClick={() => setToggledOpen((open) => !open)}
-              aria-expanded={moreOpen}
-              className={cn(
-                "flex w-full items-center gap-1 rounded-md px-2 py-1",
-                "text-[9px] font-medium uppercase tracking-wide",
-                "transition-colors hover:text-sidebar-foreground",
-                moreActive && !moreOpen ? "text-primary" : ""
-              )}
-            >
-              <span className="flex-1 text-left">{secondaryNav.label}</span>
-              <ChevronDown
-                className={cn(
-                  "size-3 transition-transform duration-200",
-                  moreOpen ? "rotate-180" : ""
-                )}
-              />
-            </button>
-          </SidebarGroupLabel>
-
-          <SidebarGroupContent
-            // Kept mounted but hidden so the scroll position inside survives a
-            // collapse, and so the highlighted item is not re-mounted (losing
-            // its transition) every time the section opens.
-            className={cn(
-              "grid transition-[grid-template-rows,opacity] duration-200",
-              moreOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-            )}
-          >
-            <div className="overflow-hidden">
-              <SidebarMenu>
-                {secondaryNav.items.map((item) => (
-                  <NavRow
-                    key={item.href}
-                    item={item}
-                    active={isActivePath(pathname, item.href)}
-                  />
-                ))}
-              </SidebarMenu>
-            </div>
-          </SidebarGroupContent>
-        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter>
-        <UserMenu user={user} />
+        <UserMenu user={user} compact />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
@@ -241,7 +172,7 @@ function NavRow({
         isActive={active}
         tooltip={item.title}
         className={cn(
-          "group/nav relative flex h-[4.25rem] flex-col items-center justify-center gap-1 px-1 py-2 text-center transition-all duration-200",
+          "group/nav relative flex h-[4.5rem] flex-col items-center justify-center gap-1 px-1 py-2 text-center transition-all duration-200",
           "hover:bg-sidebar-accent",
           active && "hover:translate-x-0"
         )}
@@ -257,14 +188,13 @@ function NavRow({
             active ? "scale-y-100" : "scale-y-0"
           )}
         />
-        <item.icon
-          className={cn(
-            "size-4 transition-transform duration-200",
-            "group-hover/nav:scale-105",
-            active && "text-primary"
-          )}
-        />
-        <span className="max-w-full truncate text-[10px] leading-tight">{item.title}</span>
+        <span className={cn(
+          "flex size-7 shrink-0 items-center justify-center rounded-lg border border-sidebar-border/60 bg-background/50 shadow-sm transition-colors",
+          active && "border-primary/30 bg-primary/10"
+        )}>
+          <item.icon className={cn("size-4 transition-transform duration-200 group-hover/nav:scale-105", active && "text-primary")} />
+        </span>
+        <span className="max-w-full truncate text-[9px] leading-tight">{item.title}</span>
         {badge !== null ? (
           <SidebarMenuBadge className="rounded-full bg-destructive text-destructive-foreground transition-transform duration-200 group-hover/nav:scale-105">
             {badge > 9 ? "9+" : badge}
