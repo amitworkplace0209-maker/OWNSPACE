@@ -1070,15 +1070,32 @@ describe("buildCategoryBoardRows", () => {
   it("cuts the month, the month before and the year in one pass", () => {
     expect(row("rent")).toMatchObject({
       monthValue: 13_000,
+      monthIncome: 0,
+      monthExpense: 13_000,
       previousValue: 12_000,
       // January 12,000 plus February 13,000; December belongs to last year.
       yearValue: 25_000,
+      yearIncome: 0,
+      yearExpense: 25_000,
       transactionCount: 1,
     });
   });
 
   it("counts income as movement too", () => {
     expect(row("salary")).toMatchObject({ monthValue: 50_000, type: "income" });
+  });
+
+  it("keeps monthly and yearly plus/minus totals separate for each category", () => {
+    const mixed = buildCategoryBoardRows(
+      [category({ id: "cash", name: "Cash", kind: "cash_bank", type: "account" })],
+      [
+        filed("cash", { type: "income", amount: 2_500, transaction_date: "2026-02-01" }),
+        filed("cash", { type: "expense", amount: 1_000, transaction_date: "2026-02-03" }),
+        filed("cash", { type: "expense", amount: 500, transaction_date: "2026-01-03" }),
+      ],
+      "2026-02"
+    )[0];
+    expect(mixed).toMatchObject({ monthIncome: 2_500, monthExpense: 1_000, yearIncome: 2_500, yearExpense: 1_500 });
   });
 
   it("leaves a balance off anything that is not an account", () => {

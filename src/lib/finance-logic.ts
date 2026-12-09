@@ -1295,24 +1295,36 @@ export function buildCategoryBoardRows(
   const openingBy = new Map(accounts.map((row) => [row.category_id, row.opening_balance]));
 
   // category_id -> window -> rupees moved in that window
-  const totals = new Map<string, { month: number; previous: number; year: number; count: number }>();
+  const totals = new Map<string, {
+    month: number; monthIncome: number; monthExpense: number;
+    previous: number; year: number; yearIncome: number; yearExpense: number; count: number;
+  }>();
 
   for (const entry of entries) {
     const id = entry.category_id ?? entry.category?.id;
     if (!id) continue;
 
     const amount = Number(entry.amount) || 0;
-    const bucket = totals.get(id) ?? { month: 0, previous: 0, year: 0, count: 0 };
+    const bucket = totals.get(id) ?? {
+      month: 0, monthIncome: 0, monthExpense: 0, previous: 0,
+      year: 0, yearIncome: 0, yearExpense: 0, count: 0,
+    };
     const key = entry.transaction_date.slice(0, 7);
 
     if (key === month) {
       bucket.month += amount;
       bucket.count += 1;
+      if (entry.type === "income") bucket.monthIncome += amount;
+      else bucket.monthExpense += amount;
     } else if (key === previousMonth) {
       bucket.previous += amount;
     }
 
-    if (entry.transaction_date.slice(0, 4) === year) bucket.year += amount;
+    if (entry.transaction_date.slice(0, 4) === year) {
+      bucket.year += amount;
+      if (entry.type === "income") bucket.yearIncome += amount;
+      else bucket.yearExpense += amount;
+    }
 
     totals.set(id, bucket);
   }
@@ -1330,8 +1342,12 @@ export function buildCategoryBoardRows(
       icon: category.icon,
       isPinned: category.is_pinned !== false,
       monthValue: bucket?.month ?? 0,
+      monthIncome: bucket?.monthIncome ?? 0,
+      monthExpense: bucket?.monthExpense ?? 0,
       previousValue: bucket?.previous ?? 0,
       yearValue: bucket?.year ?? 0,
+      yearIncome: bucket?.yearIncome ?? 0,
+      yearExpense: bucket?.yearExpense ?? 0,
       transactionCount: bucket?.count ?? 0,
       // Only worth computing for the handful of categories that actually hold
       // money — for everything else it would always be null.

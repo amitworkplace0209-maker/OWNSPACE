@@ -9,6 +9,7 @@ import {
   NotebookPen,
 } from "lucide-react";
 import { cn } from "cn";
+import { VishnuAura } from "@/components/auth/vishnu-aura";
 
 /**
  * The two-column sign-in shell.
@@ -46,9 +47,7 @@ export function AuthShell({
             {/* The mark is repeated from the aside rather than linked to it: on a
                 phone there is no aside, and the logo has to be the first thing
                 under the top of the screen. */}
-            <span className="flex size-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-[color-mix(in_oklch,var(--primary),#000_20%)] text-primary-foreground shadow-sm transition-transform duration-300 hover:scale-105 lg:hidden">
-              <Layers className="size-6" />
-            </span>
+            <VishnuAura className="size-16 sm:size-20" />
             <div className="flex flex-col gap-1.5">
               <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
               <p className="text-sm text-muted-foreground">{description}</p>

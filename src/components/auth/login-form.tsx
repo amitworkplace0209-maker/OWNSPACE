@@ -47,7 +47,7 @@ function MpinSignInForm({
   const [state, formAction] = useActionState<AuthState, FormData>(signInAction, {});
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <form action={formAction} className="flex flex-col gap-4" autoComplete="off" noValidate>
       <input type="hidden" name="next" value={next ?? ""} />
 
       {state.error ? <FormError message={state.error} /> : null}
@@ -59,7 +59,7 @@ function MpinSignInForm({
           name="email"
           type="email"
           inputMode="email"
-          autoComplete="email"
+          autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
           placeholder="you@example.com"
@@ -75,10 +75,10 @@ function MpinSignInForm({
           name="mpin"
           type="password"
           inputMode="numeric"
-          autoComplete="off"
+          autoComplete="new-password"
           maxLength={MPIN_MAX}
           placeholder="••••••"
-          className="h-11 tracking-[0.4em] transition-all duration-200 focus-visible:ring-3"
+          className="h-12 rounded-xl border-primary/20 text-center text-lg tracking-[0.55em] shadow-sm transition-all duration-200 focus-visible:border-primary/60 focus-visible:ring-4 focus-visible:ring-primary/15"
           required
         />
         <p className="text-xs text-muted-foreground">
@@ -145,7 +145,7 @@ function PasswordSignInForm({
   );
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <form action={formAction} className="flex flex-col gap-4" autoComplete="off" noValidate>
       <input type="hidden" name="next" value={next ?? ""} />
 
       {state.error ? <FormError message={state.error} /> : null}
@@ -157,7 +157,7 @@ function PasswordSignInForm({
           name="email"
           type="email"
           inputMode="email"
-          autoComplete="email"
+          autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
           placeholder="you@example.com"
@@ -183,7 +183,7 @@ function PasswordSignInForm({
           id="password"
           name="password"
           type="password"
-          autoComplete="current-password"
+          autoComplete="new-password"
           placeholder="••••••••"
           className="h-11 transition-all duration-200 focus-visible:ring-3"
           required

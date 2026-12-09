@@ -4,7 +4,7 @@ import { getActiveProjects } from "@/lib/dal/projects";
 import { buildCategoryBoardRows, monthKey, resolveReportMonth } from "@/lib/finance-logic";
 import { PageHeader } from "@/components/shared/page-header";
 import { FinanceWorkspace } from "@/components/finance/finance-workspace";
-import { MonthReportView } from "@/components/finance/month-report";
+import { FinanceHome } from "@/components/finance/finance-home";
 
 export const metadata = {
   title: "Finance",
@@ -46,30 +46,20 @@ export default async function FinancePage({
   // Only the ones the user chose to keep on the money page. Filtering here
   // rather than in the browser means the tiles that arrive are already the right
   // ones, so there is nothing to hide after paint.
-  const board = allBoard.filter((entry) => entry.isPinned);
-
-  // Every account's opening balance sums to the money in hand before any
-  // transaction — the base the whole ledger's balance is carried from.
-  const openingBalance = dashboard.accounts.reduce((sum, account) => sum + account.opening_balance, 0);
-
   const view = params.view === "workspace" ? "workspace" : "report";
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Finance"
-        description="Monthly and yearly reports for every category — hisab, ghar, nivesh, udhaar and the rest."
+        description="Every category has its own monthly and yearly dashboard, history, notes and reminders."
       />
 
       {view === "report" ? (
-        <MonthReportView
+        <FinanceHome
           month={month}
-          requestedMonth={requested}
-          entries={dashboard.allTime}
-          board={board}
-          totalCategories={dashboard.categories.length}
-          openingBalance={openingBalance}
-          allTimeTruncated={dashboard.allTimeTruncated}
+          entries={allBoard}
+          categories={dashboard.allTime}
         />
       ) : (
         <FinanceWorkspace

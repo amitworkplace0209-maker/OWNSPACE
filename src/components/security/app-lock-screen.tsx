@@ -204,9 +204,11 @@ export function AppLockScreen({
         <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
           <Lock className="size-5" />
         </span>
-        <h1 className="text-lg font-semibold tracking-tight">Ownspece is locked</h1>
+        <h1 className="text-lg font-semibold tracking-tight">Welcome back</h1>
         <p className="text-sm text-muted-foreground">
-          {mode === "device"
+          {biometricReady && biometricUsable
+            ? "Welcome back to Ownspece. Use your fingerprint or enter your code."
+            : mode === "device"
             ? "Enter this device's PIN to continue."
             : "Enter your MPIN to continue."}
         </p>
@@ -254,7 +256,8 @@ export function AppLockScreen({
       <input
         type="password"
         inputMode="numeric"
-        autoComplete="off"
+        autoComplete="new-password"
+        name="device-unlock-code"
         aria-label={mode === "device" ? "Device PIN" : "MPIN"}
         disabled={locked || checking}
         maxLength={MPIN_MAX}

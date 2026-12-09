@@ -12,7 +12,7 @@ import {
   FALLBACK_CATEGORY_ICON,
   KIND_META,
 } from "@/config/finance-categories";
-import { formatCurrency, formatPercent } from "@/lib/format";
+import { formatCurrency, formatPercent, formatSignedCurrency } from "@/lib/format";
 import { cn } from "cn";
 import type { CategoryBoardEntry, FinanceKind } from "@/types";
 
@@ -207,20 +207,14 @@ function CategoryTile({
 
   // An account's headline is its balance; everything else's is the month's
   // movement. A tile that showed both would not be able to lead with either.
-  const headline = isAccount && entry.balance !== null ? entry.balance : entry.monthValue;
-  const headlineLabel =
-    isAccount && entry.balance !== null
-      ? "Balance"
-      : entry.kind === "investment"
-        ? "Invested"
-        : entry.kind === "income"
-          ? "Earned"
-          : "Spent";
+  const monthNet = entry.monthIncome - entry.monthExpense;
+  const headline = isAccount && entry.balance !== null ? entry.balance : monthNet;
+  const headlineLabel = isAccount && entry.balance !== null ? "Balance" : "Net this month";
 
   return (
     <Card
       className={cn(
-        "group relative transition",
+        "group relative overflow-hidden border-border/70 bg-gradient-to-br from-card via-card to-primary/[0.025] transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/[0.06]",
         active && "ring-primary/50 border-primary ring-2"
       )}
     >
@@ -249,14 +243,18 @@ function CategoryTile({
           <p
             className={cn(
               "text-xl font-semibold tabular-nums",
-              isAccount && entry.balance !== null && entry.balance < 0
+              (isAccount && entry.balance !== null && entry.balance < 0) || (!isAccount && headline < 0)
                 ? "text-destructive"
-                : "text-foreground"
+                : headline > 0 ? "text-success" : "text-foreground"
             )}
           >
-            {formatCurrency(headline, CURRENCY, { compact: true })}
+            {isAccount
+              ? formatCurrency(headline, CURRENCY, { compact: true })
+              : formatSignedCurrency(headline, CURRENCY)}
           </p>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+            <span className="text-success">+{formatCurrency(entry.monthIncome, CURRENCY, { compact: true })}</span>
+            <span className="text-destructive">−{formatCurrency(entry.monthExpense, CURRENCY, { compact: true })}</span>
             {change !== null ? (
               <span
                 className={cn(
@@ -299,7 +297,7 @@ function CategoryTile({
         ) : null}
 
         {showFigures ? <p className="text-[11px] text-muted-foreground">
-          Year {formatCurrency(entry.yearValue, CURRENCY, { compact: true })}
+          Year net <span className={entry.yearIncome - entry.yearExpense >= 0 ? "text-success" : "text-destructive"}>{formatSignedCurrency(entry.yearIncome - entry.yearExpense, CURRENCY, { compact: true })}</span>
         </p> : null}
 
         <div className="flex items-center gap-1 border-t pt-2">

@@ -731,9 +731,13 @@ export type CategoryBoardEntry = {
   isPinned: boolean;
   /** Money moved this month, in whichever direction. */
   monthValue: number;
+  monthIncome: number;
+  monthExpense: number;
   /** The same figure for the month before, for the arrow on the tile. */
   previousValue: number;
   yearValue: number;
+  yearIncome: number;
+  yearExpense: number;
   /** Closing balance — accounts only. Null for every other category. */
   balance: number | null;
   transactionCount: number;

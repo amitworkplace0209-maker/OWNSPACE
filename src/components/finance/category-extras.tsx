@@ -18,7 +18,7 @@ export function CategoryExtras({ categoryId, notes, reminders }: { categoryId: s
   const [reminderState, reminderAction, savingReminder] = useActionState<FinanceFormState, FormData>(createFinanceCategoryReminderAction.bind(null, categoryId), {});
   React.useEffect(() => { if (!noteState.data || savingNotes) return; toast.success("Category notes saved."); router.refresh(); }, [noteState.data, savingNotes, router]);
   React.useEffect(() => { if (!reminderState.data || savingReminder) return; toast.success("Reminder added. It will appear in notifications when due."); router.refresh(); }, [reminderState.data, savingReminder, router]);
-  return <div className="grid gap-4 lg:grid-cols-2">
+  return <div id="category-extras" className="grid scroll-mt-24 gap-4 lg:grid-cols-2">
     <Card className="border-sky-500/20 bg-gradient-to-br from-sky-500/[0.07] via-card to-card">
       <CardHeader><CardTitle className="flex items-center gap-2 text-base"><NotebookPen className="size-4 text-sky-500" />Category notes</CardTitle><CardDescription>Keep context and useful details with this category.</CardDescription></CardHeader>
       <CardContent><form action={noteAction} className="flex flex-col gap-3">
