@@ -92,28 +92,6 @@ export function AppLockScreen({
     () => false
   );
 
-  /**
-   * Whether this device has a fingerprint reader that can be used.
-   *
-   * The only question here that cannot be answered synchronously, so it is
-   * asked once on mount and remembered. A device that has no reader — a
-   * desktop, a cheap tablet — simply never shows the button.
-   */
-  const [biometricUsable, setBiometricUsable] = React.useState(false);
-
-  React.useEffect(() => {
-    let cancelled = false;
-
-    void (async () => {
-      const usable = await isFingerprintUsable();
-      if (!cancelled) setBiometricUsable(usable);
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   // Ticks only while a lockout is actually running, so a screen nobody is
   // locked out of is not waking the browser once a second for a timestamp it
   // never reads. Once per second is enough for a "12:59 remaining" to read as a
@@ -158,11 +136,11 @@ export function AppLockScreen({
    */
   const triedFingerprint = React.useRef(false);
   React.useEffect(() => {
-    if (!biometricReady || !biometricUsable) return;
+    if (!biometricReady) return;
     if (triedFingerprint.current) return;
     triedFingerprint.current = true;
     void runFingerprint();
-  }, [biometricReady, biometricUsable, runFingerprint]);
+  }, [biometricReady, runFingerprint]);
 
   async function submit() {
     if (!pin || checking || locked) return;
@@ -206,7 +184,7 @@ export function AppLockScreen({
         </span>
         <h1 className="text-lg font-semibold tracking-tight">Welcome back</h1>
         <p className="text-sm text-muted-foreground">
-          {biometricReady && biometricUsable
+          {biometricReady
             ? "Welcome back to Ownspece. Use your fingerprint or enter your code."
             : mode === "device"
             ? "Enter this device's PIN to continue."
@@ -216,7 +194,7 @@ export function AppLockScreen({
 
       {/* The fingerprint. Big, because on a phone it is the fastest way in and
           the whole reason the device unlock exists. */}
-      {biometricReady && biometricUsable ? (
+      {biometricReady ? (
         <button
           type="button"
           onClick={() => void runFingerprint()}
@@ -237,26 +215,10 @@ export function AppLockScreen({
         </button>
       ) : null}
 
-      {/* The dots. `aria-hidden` because the field below is what a screen reader
-          should announce — a row of bullets conveys nothing. */}
-      <div aria-hidden="true" className="flex gap-3">
-        {Array.from({ length: MPIN_MAX }).map((_, index) => (
-          <span
-            key={index}
-            className={cn(
-              "size-3 rounded-full border-2 transition-all duration-150",
-              index < pin.length
-                ? "scale-110 border-primary bg-primary"
-                : "border-muted-foreground/30"
-            )}
-          />
-        ))}
-      </div>
-
       <input
         type="password"
         inputMode="numeric"
-        autoComplete="new-password"
+        autoComplete="off"
         name="device-unlock-code"
         aria-label={mode === "device" ? "Device PIN" : "MPIN"}
         disabled={locked || checking}
@@ -453,24 +415,6 @@ export async function attemptDeviceUnlock(
   }
 
   return { ok: false, error: "That is not this device's PIN." };
-}
-
-/**
- * Whether this device can do a fingerprint right now.
- *
- * Both the browser's support and the device's hardware have to say yes, and
- * the second one can only be asked asynchronously.
- */
-async function isFingerprintUsable(): Promise<boolean> {
-  if (typeof window === "undefined") return false;
-  if (!window.isSecureContext) return false;
-  if (!("PublicKeyCredential" in window)) return false;
-
-  try {
-    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-  } catch {
-    return false;
-  }
 }
 
 /** Shown while the lock state is being read, before anything else renders. */

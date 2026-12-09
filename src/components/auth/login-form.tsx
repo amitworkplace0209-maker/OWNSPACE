@@ -75,14 +75,14 @@ function MpinSignInForm({
           name="mpin"
           type="password"
           inputMode="numeric"
-          autoComplete="new-password"
+          autoComplete="off"
           maxLength={MPIN_MAX}
           placeholder="••••••"
           className="h-12 rounded-xl border-primary/20 text-center text-lg tracking-[0.55em] shadow-sm transition-all duration-200 focus-visible:border-primary/60 focus-visible:ring-4 focus-visible:ring-primary/15"
           required
         />
         <p className="text-xs text-muted-foreground">
-          The {MPIN_MIN}–{MPIN_MAX} digit number you chose when you signed up.
+          Enter your {MPIN_MIN}–{MPIN_MAX} digit MPIN using your device&apos;s number keypad.
         </p>
       </div>
 
@@ -183,7 +183,7 @@ function PasswordSignInForm({
           id="password"
           name="password"
           type="password"
-          autoComplete="new-password"
+          autoComplete="off"
           placeholder="••••••••"
           className="h-11 transition-all duration-200 focus-visible:ring-3"
           required
