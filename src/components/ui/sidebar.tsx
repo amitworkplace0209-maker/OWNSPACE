@@ -165,6 +165,25 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const mobileCloseTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const restartMobileCloseTimer = React.useCallback(() => {
+    if (mobileCloseTimer.current !== null) clearTimeout(mobileCloseTimer.current)
+    mobileCloseTimer.current = setTimeout(() => setOpenMobile(false), 5_000)
+  }, [setOpenMobile])
+
+  React.useEffect(() => {
+    if (!isMobile || !openMobile) {
+      if (mobileCloseTimer.current !== null) clearTimeout(mobileCloseTimer.current)
+      mobileCloseTimer.current = null
+      return
+    }
+
+    restartMobileCloseTimer()
+    return () => {
+      if (mobileCloseTimer.current !== null) clearTimeout(mobileCloseTimer.current)
+      mobileCloseTimer.current = null
+    }
+  }, [isMobile, openMobile, restartMobileCloseTimer])
 
   if (collapsible === "none") {
     return (
@@ -190,9 +209,12 @@ function Sidebar({
           data-slot="sidebar"
           data-mobile="true"
           className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          onPointerDownCapture={restartMobileCloseTimer}
+          onKeyDownCapture={restartMobileCloseTimer}
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
+              width: SIDEBAR_WIDTH_MOBILE,
             } as React.CSSProperties
           }
           side={side}

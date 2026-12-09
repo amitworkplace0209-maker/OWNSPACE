@@ -25,6 +25,7 @@ import {
   SidebarMenuBadge,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import {
   DropdownMenu,
@@ -165,15 +166,18 @@ function NavRow({
   active: boolean;
   badge?: number | null;
 }) {
+  const { setOpenMobile } = useSidebar();
+
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
         render={<Link href={item.href} />}
+        onClick={() => setOpenMobile(false)}
         isActive={active}
         tooltip={item.title}
         className={cn(
-          "group/nav relative flex h-[4.5rem] flex-col items-center justify-center gap-1 px-1 py-2 text-center transition-all duration-200",
-          "hover:bg-sidebar-accent",
+          "group/nav relative flex h-[4.5rem] flex-col items-center justify-center gap-1 rounded-xl border border-sidebar-border/50 bg-card/60 px-1 py-2 text-center shadow-sm transition-all duration-200",
+          "hover:border-primary/30 hover:bg-sidebar-accent",
           active && "hover:translate-x-0"
         )}
       >
