@@ -12,7 +12,9 @@ import {
   ChevronRight,
   Coins,
   Plus,
+  Pencil,
   Settings2,
+  Trash2,
   TrendingDown,
   TrendingUp,
   Wallet,
@@ -51,6 +53,9 @@ import {
 } from "@/config/finance-categories";
 import { cn } from "cn";
 import type { FinanceHolding, FinanceKind } from "@/types";
+import { deleteFinanceTransactionAction } from "@/lib/actions/finance";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { toast } from "sonner";
 
 const CURRENCY = "INR";
 
@@ -84,6 +89,7 @@ export function CategoryReportView({
   const [balanceOpen, setBalanceOpen] = React.useState(false);
   const [totalsOpen, setTotalsOpen] = React.useState(true);
   const [totalsMode, setTotalsMode] = React.useState<"year" | "all">("year");
+  const [deletingEntry, setDeletingEntry] = React.useState<LedgerEntry | null>(null);
 
   // A navigation rather than local state, for the same reason as the main page:
   // the tiles in the comparison board are built server-side for one month, and a
@@ -373,7 +379,7 @@ export function CategoryReportView({
               {report.entries.map((entry) => (
                 <li
                   key={entry.id}
-                  className="flex items-center gap-3 border-b border-border/50 py-2.5 last:border-0"
+                  className="flex items-start gap-3 border-b border-border/50 py-3 last:border-0"
                 >
                   <span className="w-20 shrink-0 text-xs text-muted-foreground">
                     {new Date(`${entry.transaction_date}T00:00:00`).toLocaleDateString(undefined, {
@@ -381,8 +387,14 @@ export function CategoryReportView({
                       month: "short",
                     })}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    {entry.description || entry.category?.name || "Transaction"}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{entry.description || entry.category?.name || "Transaction"}</span>
+                    <span className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                      {entry.counterparty ? <span>{entry.type === "income" ? "From" : "To"}: {entry.counterparty}</span> : null}
+                      {entry.reason ? <span>· {entry.reason}</span> : null}
+                      {entry.return_expected ? <span className="text-primary">· Returned {formatCurrency(Number(entry.returned_amount) || 0, CURRENCY)} / {formatCurrency(Number(entry.amount), CURRENCY)}{entry.return_due_date ? ` · due ${new Date(`${entry.return_due_date}T00:00:00`).toLocaleDateString()}` : ""}</span> : null}
+                      {entry.notes ? <span className="w-full truncate">{entry.notes}</span> : null}
+                    </span>
                   </span>
                   {entry.source && entry.source !== "manual" ? (
                     <Badge variant="outline" className="shrink-0 text-[10px]">
@@ -400,6 +412,16 @@ export function CategoryReportView({
                       CURRENCY
                     )}
                   </span>
+                  {!readOnly ? <span className="flex shrink-0 items-center gap-1">
+                    <Link
+                      href={`/finance?month=${activeMonth}&view=workspace&category=${category.id}&edit=${entry.id}`}
+                      aria-label="Edit transaction"
+                      className="inline-flex size-8 items-center justify-center rounded-lg border text-muted-foreground hover:bg-accent hover:text-foreground"
+                    ><Pencil className="size-3.5" /></Link>
+                    <Button variant="ghost" size="icon-sm" aria-label="Delete transaction" onClick={() => setDeletingEntry(entry)}>
+                      <Trash2 className="size-3.5 text-destructive" />
+                    </Button>
+                  </span> : null}
                 </li>
               ))}
             </ul>
@@ -429,6 +451,21 @@ export function CategoryReportView({
         categoryName={category.name}
         current={openingBalance}
         month={activeMonth}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingEntry)}
+        onOpenChange={(open) => { if (!open) setDeletingEntry(null); }}
+        title={`Delete “${deletingEntry?.description ?? "this transaction"}”?`}
+        description="This removes the transaction from this category and its monthly and yearly totals."
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (!deletingEntry) return;
+          const result = await deleteFinanceTransactionAction(deletingEntry.id);
+          setDeletingEntry(null);
+          if (result.error) toast.error(result.error);
+          else { toast.success("Transaction deleted."); router.refresh(); }
+        }}
       />
     </div>
   );

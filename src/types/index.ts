@@ -754,6 +754,11 @@ export type FinanceTransaction = {
   payment_method: PaymentMethod | null;
   tags: string[] | null;
   notes: string | null;
+  counterparty: string | null;
+  reason: string | null;
+  return_expected: boolean;
+  return_due_date: string | null;
+  returned_amount: number;
   transaction_date: string;
   occurred_at: string | null;
   reference: string | null;

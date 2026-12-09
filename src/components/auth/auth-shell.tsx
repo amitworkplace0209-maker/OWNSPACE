@@ -37,10 +37,10 @@ export function AuthShell({
   aside?: boolean;
 }) {
   return (
-    <main className="grid min-h-svh w-full lg:grid-cols-[1.1fr_1fr]">
+    <main className="relative grid min-h-svh w-full overflow-hidden bg-gradient-to-br from-background via-background to-primary/[0.055] lg:grid-cols-[1.1fr_1fr]">
       {aside ? <BrandAside /> : null}
 
-      <div className="flex items-center justify-center px-5 py-10 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:px-8">
+      <div className="relative flex items-center justify-center px-5 py-10 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:px-8">
         <div className="flex w-full max-w-sm flex-col gap-7">
           <div className="flex flex-col items-center gap-3 text-center">
             {/* The mark is repeated from the aside rather than linked to it: on a
@@ -55,7 +55,9 @@ export function AuthShell({
             </div>
           </div>
 
-          {children}
+          <div className="rounded-3xl border border-border/70 bg-card/90 p-5 shadow-xl shadow-primary/[0.06] backdrop-blur sm:p-7">
+            {children}
+          </div>
 
           {footer}
 

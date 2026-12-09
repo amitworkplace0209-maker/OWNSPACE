@@ -3,6 +3,7 @@ import {
   parseForm,
   calendarEventSchema,
   financeRecurringSchema,
+  financeTransactionSchema,
   planningEntrySchema,
   projectSchema,
   reminderSchema,
@@ -129,6 +130,36 @@ describe("projectSchema", () => {
       })
     );
     expect(result.error).toContain("Due date must be on or after the start date");
+  });
+});
+
+describe("financeTransactionSchema", () => {
+  it("normalizes counterparty, reason and expected return details", () => {
+    const result = parseForm(financeTransactionSchema, form({
+      type: "expense", amount: "1250", transaction_date: "2026-12-10",
+      category_id: PROJECT_ID, project_id: "", description: "Advance",
+      payment_method: "cash", reference: "R-1", tags: "", notes: "Call next week",
+      counterparty: "Aman", reason: "Travel advance", return_expected: "on",
+      return_due_date: "2027-01-10", returned_amount: "250",
+    }));
+    expect(result.error).toBeUndefined();
+    expect(result.data).toMatchObject({
+      counterparty: "Aman", reason: "Travel advance", return_expected: true,
+      return_due_date: "2027-01-10", returned_amount: 250, reference: "R-1",
+    });
+  });
+
+  it("defaults return tracking off and clears return-only values", () => {
+    const result = parseForm(financeTransactionSchema, form({
+      type: "income", amount: "500", transaction_date: "2026-12-10",
+      category_id: "", project_id: "", description: "Payment received",
+      payment_method: "", reference: "", tags: "", notes: "", counterparty: "Client",
+      reason: "Invoice", return_due_date: "", returned_amount: "0",
+    }));
+    expect(result.error).toBeUndefined();
+    expect(result.data).toMatchObject({
+      return_expected: false, return_due_date: null, returned_amount: 0,
+    });
   });
 });
 

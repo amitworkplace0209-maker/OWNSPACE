@@ -195,6 +195,21 @@ export function FinanceWorkspace({
     return () => window.cancelAnimationFrame(id);
   }, [searchParams, pathname, router]);
 
+  React.useEffect(() => {
+    const editId = searchParams.get("edit");
+    if (!editId) return;
+    const found = transactions.find((row) => row.id === editId);
+    if (!found) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("edit");
+    router.replace(`${pathname}?${params.toString()}`);
+    const id = window.requestAnimationFrame(() => {
+      setEditing(found);
+      setFormOpen(true);
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [searchParams, pathname, router, transactions]);
+
   function changeView(next: string) {
     setView(next as "list" | "ledger");
     window.localStorage.setItem("ownspece:finance:view", next);
@@ -691,7 +706,7 @@ export function FinanceWorkspace({
 
       {/* Dialogs */}
       <TransactionFormDialog
-        key={editing?.id ?? "new"}
+        key={`${editing?.id ?? "new"}:${preselectedCategoryId ?? ""}`}
         open={formOpen}
         onOpenChange={(open) => {
           setFormOpen(open);
@@ -701,6 +716,7 @@ export function FinanceWorkspace({
         categories={categories}
         projects={projects}
         defaultDate={`${activeMonth}-01`}
+        preselectedCategoryId={preselectedCategoryId}
       />
 
       <BudgetFormDialog
@@ -2066,6 +2082,7 @@ function TransactionFormDialog({
   categories,
   projects,
   defaultDate,
+  preselectedCategoryId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -2073,6 +2090,7 @@ function TransactionFormDialog({
   categories: FinanceCategory[];
   projects: Project[];
   defaultDate: string;
+  preselectedCategoryId?: string;
 }) {
   const router = useRouter();
   const action = transaction
@@ -2082,8 +2100,12 @@ function TransactionFormDialog({
     error: undefined,
   });
 
-  const [type, setType] = React.useState<"income" | "expense">(transaction?.type ?? "expense");
-  const [categoryId, setCategoryId] = React.useState(transaction?.category?.id ?? "");
+  const fixedCategory = categories.find((category) => category.id === (transaction?.category?.id ?? preselectedCategoryId));
+  const [type, setType] = React.useState<"income" | "expense">(
+    transaction?.type ?? (fixedCategory?.type === "income" ? "income" : "expense")
+  );
+  const [categoryId, setCategoryId] = React.useState(transaction?.category?.id ?? preselectedCategoryId ?? "");
+  const [returnExpected, setReturnExpected] = React.useState(transaction?.return_expected ?? false);
 
   React.useEffect(() => {
     if (state.data && !pending) {
@@ -2096,6 +2118,7 @@ function TransactionFormDialog({
   // category that belongs to the other side otherwise the form submits an
   // impossible pairing the server cannot check on its own.
   const typed = categories.filter((category) => category.type === type);
+  const categoryCanChangeFlow = fixedCategory?.kind === "cash_bank";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -2108,14 +2131,14 @@ function TransactionFormDialog({
         <form action={formAction} className="flex flex-col gap-4">
           <input type="hidden" name="type" value={type} />
 
-          <div className="flex gap-1.5">
+          {(!fixedCategory || categoryCanChangeFlow) ? <div className="flex gap-1.5">
             {(["expense", "income"] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 onClick={() => {
                   setType(value);
-                  setCategoryId("");
+                  if (!preselectedCategoryId) setCategoryId("");
                 }}
                 aria-pressed={type === value}
                 className={cn(
@@ -2130,7 +2153,7 @@ function TransactionFormDialog({
                 {value === "income" ? "Income" : "Expense"}
               </button>
             ))}
-          </div>
+          </div> : null}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Amount" htmlFor="tx-amount" error={state.error}>
@@ -2172,7 +2195,12 @@ function TransactionFormDialog({
           </FormField>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Category" hint={`Showing ${type} categories`}>
+            {fixedCategory ? (
+              <FormField label="Category">
+                <input type="hidden" name="category_id" value={fixedCategory.id} />
+                <div className="flex h-8 items-center rounded-lg border border-input bg-muted/40 px-2.5 text-sm">{fixedCategory.name}</div>
+              </FormField>
+            ) : <FormField label="Category" hint={`Showing ${type} categories`}>
               <select
                 name="category_id"
                 value={categoryId}
@@ -2186,7 +2214,7 @@ function TransactionFormDialog({
                   </option>
                 ))}
               </select>
-            </FormField>
+            </FormField>}
 
             <FormField label="Project">
               <select
@@ -2240,6 +2268,27 @@ function TransactionFormDialog({
           <FormField label="Notes">
             <Textarea name="notes" defaultValue={transaction?.notes ?? ""} rows={2} />
           </FormField>
+
+          <div className="grid gap-4 rounded-xl border border-primary/15 bg-primary/[0.035] p-3 sm:grid-cols-2">
+            <FormField label={type === "income" ? "Received from" : "Paid to / lent to"}>
+              <Input name="counterparty" defaultValue={transaction?.counterparty ?? ""} placeholder="Person or organization" />
+            </FormField>
+            <FormField label="Reason">
+              <Input name="reason" defaultValue={transaction?.reason ?? ""} placeholder="Why was this paid / received?" />
+            </FormField>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <input type="checkbox" name="return_expected" checked={returnExpected} onChange={(event) => setReturnExpected(event.target.checked)} className="size-4 accent-primary" />
+              Expect this money back
+            </label>
+            {returnExpected ? <>
+              <FormField label="Expected return date">
+                <Input type="date" name="return_due_date" defaultValue={transaction?.return_due_date ?? ""} />
+              </FormField>
+              <FormField label="Amount already returned">
+                <Input type="number" name="returned_amount" min="0" step="0.01" defaultValue={transaction?.returned_amount ?? 0} />
+              </FormField>
+            </> : <input type="hidden" name="returned_amount" value="0" />}
+          </div>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>

@@ -81,6 +81,31 @@ function fromBase64Url(value: string): Uint8Array {
   return bytes;
 }
 
+/** WebAuthn returns ECDSA signatures as DER; WebCrypto verifies the raw r||s form. */
+export function ecdsaDerToP1363(signature: Uint8Array, componentLength = 32): Uint8Array | null {
+  let offset = 0;
+  if (signature[offset++] !== 0x30 || offset >= signature.length) return null;
+  const sequenceLength = signature[offset++];
+  if (sequenceLength >= 0x80 || sequenceLength !== signature.length - offset) return null;
+  const output = new Uint8Array(componentLength * 2);
+  for (let component = 0; component < 2; component += 1) {
+    if (signature[offset++] !== 0x02 || offset >= signature.length) return null;
+    const length = signature[offset++];
+    if (length === 0 || length >= 0x80 || offset + length > signature.length) return null;
+    let start = offset;
+    let valueLength = length;
+    if ((signature[start] & 0x80) !== 0) return null; // DER INTEGER must be positive.
+    while (valueLength > componentLength && signature[start] === 0) {
+      start += 1;
+      valueLength -= 1;
+    }
+    if (valueLength > componentLength) return null;
+    output.set(signature.subarray(start, start + valueLength), component * componentLength + componentLength - valueLength);
+    offset += length;
+  }
+  return offset === signature.length ? output : null;
+}
+
 function toHex(bytes: ArrayBuffer | Uint8Array): string {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   return [...view].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -504,10 +529,12 @@ export async function verifyBiometric(userId: string): Promise<BiometricVerifica
         false,
         ["verify"]
       );
+      const signature = ecdsaDerToP1363(new Uint8Array(response.signature));
+      if (!signature) return { ok: false, reason: "failed" };
       verified = await globalThis.crypto.subtle.verify(
         { name: "ECDSA", hash: "SHA-256" },
         key,
-        response.signature as BufferSource,
+        signature as BufferSource,
         signed as BufferSource
       );
     } else {

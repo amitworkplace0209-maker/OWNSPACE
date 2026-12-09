@@ -165,6 +165,11 @@ const PROBES = {
   "031_finance_category_notes_reminders.sql": `select 1 where
     exists (select 1 from information_schema.columns where table_schema='public' and table_name='finance_categories' and column_name='notes')
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='reminders' and column_name='finance_category_id')`,
+  "032_finance_transaction_context.sql": `select 1 where
+    (select count(*) from information_schema.columns
+      where table_schema='public' and table_name='finance_transactions'
+        and column_name in ('counterparty','reason','return_expected','return_due_date','returned_amount')) = 5
+    and exists (select 1 from pg_constraint where conname='finance_transactions_returned_amount_nonnegative')`,
   "030_login_mpin.sql": `select 1
                             from information_schema.columns
                            where table_schema='public'

@@ -517,8 +517,14 @@ export const financeTransactionSchema = z
     project_id: z.string().uuid().optional().or(z.literal("")),
     description: optionalText(300),
     payment_method: z.enum(PAYMENT_METHODS).optional().or(z.literal("")),
+    reference: optionalText(200),
     tags: z.string().max(500).optional().or(z.literal("")),
     notes: optionalText(5000),
+    counterparty: optionalText(200),
+    reason: optionalText(1000),
+    return_expected: checkboxToBoolean,
+    return_due_date: isoDate,
+    returned_amount: z.union([z.literal(""), z.coerce.number().min(0).max(1_000_000_000)]).optional().default(""),
   })
   .transform((d) => ({
     ...d,
@@ -528,9 +534,14 @@ export const financeTransactionSchema = z
     payment_method: (d.payment_method || null) as (typeof PAYMENT_METHODS)[number] | null,
     tags: d.tags ? d.tags.split(",").map((t) => t.trim()).filter(Boolean) : null,
     notes: d.notes || null,
+    counterparty: d.counterparty || null,
+    reason: d.reason || null,
+    return_expected: d.return_expected,
+    return_due_date: d.return_expected && d.return_due_date ? d.return_due_date : null,
+    returned_amount: d.return_expected ? Number(d.returned_amount || 0) : 0,
     node_id: null,
     occurred_at: null,
-    reference: null,
+    reference: d.reference || null,
   }));
 
 // ---------------------------------------------------------------------------

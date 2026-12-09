@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatDevicePin,
+  ecdsaDerToP1363,
   hasValidAssertionFlags,
   parseBiometric,
   parseDevicePin,
@@ -116,5 +117,22 @@ describe("WebAuthn assertion data", () => {
     expect(readAssertionCounter(authenticatorData(0x05, 42))).toBe(42);
     expect(readAssertionCounter(authenticatorData(0x45, 7))).toBe(7);
     expect(readAssertionCounter(new Uint8Array(37))).toBe(0);
+  });
+});
+
+describe("WebAuthn ECDSA signature conversion", () => {
+  it("converts DER integers to fixed-width P-256 r||s bytes", () => {
+    const r = new Uint8Array(32).fill(0x11);
+    const s = new Uint8Array(32).fill(0x22);
+    const der = new Uint8Array([0x30, 0x44, 0x02, 0x20, ...r, 0x02, 0x20, ...s]);
+    expect(ecdsaDerToP1363(der)).toEqual(new Uint8Array([...r, ...s]));
+  });
+
+  it("strips DER sign padding and rejects malformed signatures", () => {
+    const integer = new Uint8Array([0x00, 0x80]);
+    const der = new Uint8Array([0x30, 0x08, 0x02, 0x02, ...integer, 0x02, 0x02, ...integer]);
+    const converted = ecdsaDerToP1363(der, 2);
+    expect(converted).toEqual(new Uint8Array([0x00, 0x80, 0x00, 0x80]));
+    expect(ecdsaDerToP1363(new Uint8Array([0x30, 0x00]))).toBeNull();
   });
 });

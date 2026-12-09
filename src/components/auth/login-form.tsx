@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertCircle, Fingerprint, Lock } from "lucide-react";
+import { AlertCircle, KeyRound, Lock } from "lucide-react";
 import { useActionState, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -97,8 +97,8 @@ function MpinSignInForm({
             "transition-colors hover:text-foreground hover:underline"
           )}
         >
-          <Fingerprint aria-hidden="true" className="size-3.5" />
-          Use my password instead
+          <KeyRound aria-hidden="true" className="size-3.5" />
+          Sign in with password
         </button>
         <Link
           href="/forgot-password"

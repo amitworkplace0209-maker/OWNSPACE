@@ -5,7 +5,11 @@ import { Button } from "@/components/ui/button";
 import { buildMonthStatement, buildYearSummary, monthLabel, type LedgerEntry } from "@/lib/finance-logic";
 import type { FinanceBill, FinanceBudget, FinanceCategory, FinanceHolding, FinanceRecurring } from "@/types";
 
-type ExportEntry = LedgerEntry & { notes?: string | null; occurred_at?: string | null };
+type ExportEntry = LedgerEntry & {
+  notes?: string | null; occurred_at?: string | null; counterparty?: string | null;
+  reason?: string | null; return_expected?: boolean; return_due_date?: string | null;
+  returned_amount?: number | string | null; reference?: string | null; payment_method?: string | null;
+};
 type Sheet = { name: string; rows: Array<Array<string | number | null>> };
 
 function xml(value: string): string {
@@ -69,8 +73,8 @@ function downloadWorkbook(filename:string,sheets:Sheet[]):void {
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
 }
 function rowsFor(entries:ExportEntry[]):Array<Array<string|number|null>> {
-  return [["Date","Time","Type","Category","Description","Amount (INR)","Payment method","Reference","Notes"],
-    ...entries.map(e=>[e.transaction_date,e.occurred_at??"",e.type,e.category?.name??"Uncategorized",e.description??"",Number(e.amount),e.payment_method??"",e.reference??"",e.notes??""])];
+  return [["Date","Time","Type","Category","Description","Amount (INR)","Paid to / received from","Reason","Return expected","Return due date","Amount returned (INR)","Payment method","Reference","Notes"],
+    ...entries.map(e=>[e.transaction_date,e.occurred_at??"",e.type,e.category?.name??"Uncategorized",e.description??"",Number(e.amount),e.counterparty??"",e.reason??"",e.return_expected?"Yes":"No",e.return_due_date??"",Number(e.returned_amount)||0,e.payment_method??"",e.reference??"",e.notes??""])];
 }
 function safeFilename(value:string):string{return value.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"finance";}
 export function FinanceExportButtons({entries,month,label="Finance",openingBalance=0}:{

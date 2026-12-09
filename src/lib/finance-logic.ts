@@ -90,6 +90,12 @@ export type LedgerEntry = {
   reference?: string | null;
   tags?: string[] | null;
   source?: string | null;
+  notes?: string | null;
+  counterparty?: string | null;
+  reason?: string | null;
+  return_expected?: boolean;
+  return_due_date?: string | null;
+  returned_amount?: number | string | null;
 };
 
 // ---------------------------------------------------------------------------
