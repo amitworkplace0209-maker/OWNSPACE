@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getUserOrRedirect, friendlyError } from "@/lib/actions/helpers";
 import { isPushConfigured } from "@/lib/push/vapid";
+import { sendPushToUser } from "@/lib/push/send";
+
 
 /**
  * Web push device management.
@@ -166,4 +168,51 @@ export async function pruneDeadSubscriptionsAction(ids: string[]): Promise<{ err
 
   if (error) return { error: friendlyError(error, "Could not clean up dead devices.") };
   return {};
+}
+/** Sends a real backend push to the devices subscribed to this environment. */
+export async function sendTestPushAction(): Promise<{ error?: string; delivered?: number }> {
+  const user = await getUserOrRedirect();
+  if (!isPushConfigured()) return { error: "Push is not configured on this server." };
+
+  const supabase = await createClient();
+  const { data: devices, error: deviceError } = await supabase
+    .from("push_subscriptions")
+    .select("id, endpoint, p256dh, auth")
+    .eq("user_id", user.id);
+  if (deviceError) return { error: friendlyError(deviceError, "Could not load notification devices.") };
+  if (!devices?.length) return { error: "Turn on notifications on this device first." };
+
+  const title = "Ownspece test notification";
+  const body = "This device is connected to this app environment.";
+  const { data: notification, error: insertError } = await supabase
+    .from("notifications")
+    .insert({ user_id: user.id, type: "system", title, body })
+    .select("id")
+    .single();
+  if (insertError || !notification) {
+    return { error: friendlyError(insertError, "Could not add the test to your inbox.") };
+  }
+
+  const result = await sendPushToUser(devices, {
+    title,
+    body,
+    tag: `test-${notification.id}`,
+    url: "/notifications",
+    type: "system",
+    entityId: notification.id,
+    renotify: true,
+  });
+
+  if (result.dead.length > 0) {
+    await supabase
+      .from("push_subscriptions")
+      .delete()
+      .eq("user_id", user.id)
+      .in("id", result.dead);
+  }
+  revalidatePath("/notifications");
+  if (result.delivered === 0) {
+    return { error: "The inbox entry was saved, but no device accepted the push. Check this server's VAPID settings and re-enable notifications." };
+  }
+  return { delivered: result.delivered };
 }

@@ -73,7 +73,7 @@ export default async function AppLayout({
 <OfflineShell userId={user.id} />
 {/* Also outside the lock: a reminder acted on from a notification has to be
     applied whether or not the workspace behind the lock is open. */}
-<NotificationBridge unreadCount={notificationData.unreadCount} />
+<NotificationBridge userId={user.id} unreadCount={notificationData.unreadCount} />
 <LockedApp
       lockEnabled={lockEnabled}
       setupRequired={setupRequired}

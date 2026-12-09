@@ -1,6 +1,10 @@
 "use client";
 
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import { useAppBadge, useNotificationActions } from "@/hooks/use-notification-actions";
+const REFRESH_DEBOUNCE_MS = 350;
 
 /**
  * The bridge between the operating system and the app.
@@ -24,7 +28,29 @@ import { useAppBadge, useNotificationActions } from "@/hooks/use-notification-ac
  * behind the lock does not need to be open for it to be applied. What they
  * must not get is the *contents* of the workspace, and nothing here shows any.
  */
-export function NotificationBridge({ unreadCount }: { unreadCount: number }) {
+export function NotificationBridge({ userId, unreadCount }: { userId: string; unreadCount: number }) {
+  const router = useRouter();
+
+  // Keep the inbox, topbar and app badge in sync wherever the user is.
+  React.useEffect(() => {
+    const supabase = createClient();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const refresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => router.refresh(), REFRESH_DEBOUNCE_MS);
+    };
+    const channel = supabase
+      .channel(`notifications:${userId}`)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${userId}`,
+      }, refresh)
+      .subscribe();
+    return () => {
+      if (timer) clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [router, userId]);
+
   useNotificationActions();
   useAppBadge(unreadCount);
 

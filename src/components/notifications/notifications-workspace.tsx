@@ -33,7 +33,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatStrip } from "@/components/shared/stat-strip";
 import { usePushSubscription } from "@/hooks/use-push-subscription";
-import { removePushSubscriptionAction, type PushDevice } from "@/lib/actions/push";
+import { removePushSubscriptionAction, sendTestPushAction, type PushDevice } from "@/lib/actions/push";
 import {
   clearAllNotificationsAction,
   clearReadNotificationsAction,
@@ -117,10 +117,22 @@ export function NotificationsWorkspace({
   const [selected, setSelected] = React.useState<Set<string>>(() => new Set());
   const [removingDevice, setRemovingDevice] = React.useState<PushDevice | null>(null);
   const [clearingAll, setClearingAll] = React.useState(false);
+  const [testingPush, setTestingPush] = React.useState(false);
 
   const { permission, subscribed, subscribing, supported, subscribe, unsubscribe } =
     usePushSubscription({ onChange: () => router.refresh() });
 
+  async function sendTestAlert() {
+    setTestingPush(true);
+    try {
+      const result = await sendTestPushAction();
+      if (result.error) toast.error(result.error);
+      else toast.success(`Test alert accepted by ${result.delivered} device${result.delivered === 1 ? "" : "s"}.`);
+      router.refresh();
+    } finally {
+      setTestingPush(false);
+    }
+  }
   const selectedVisible = notifications.filter((n) => selected.has(n.id));
   const allSelected = notifications.length > 0 && selectedVisible.length === notifications.length;
   const readCount = totalCount - unreadCount;
@@ -281,6 +293,8 @@ export function NotificationsWorkspace({
         supported={supported}
         configured={pushConfigured}
         devices={devices}
+        testingPush={testingPush}
+        onTestPush={sendTestAlert}
         onSubscribe={subscribe}
         onUnsubscribe={unsubscribe}
         onRemoveDevice={setRemovingDevice}
@@ -681,6 +695,8 @@ function DevicePanel({
   onSubscribe,
   onUnsubscribe,
   onRemoveDevice,
+  testingPush,
+  onTestPush,
 }: {
   permission: NotificationPermission | "unsupported" | "unknown";
   subscribed: boolean;
@@ -688,6 +704,8 @@ function DevicePanel({
   supported: boolean;
   configured: boolean;
   devices: PushDevice[];
+  testingPush: boolean;
+  onTestPush: () => Promise<void>;
   onSubscribe: () => Promise<unknown>;
   onUnsubscribe: () => Promise<void>;
   onRemoveDevice: (device: PushDevice) => void;
@@ -731,18 +749,27 @@ function DevicePanel({
 
           <div className="flex min-w-0 flex-col gap-0.5">
             <p className="flex items-center gap-2 text-sm font-medium">
-              Notifications on this device
+              Ownspece notifications
               <span className={cn("rounded-full px-2 py-0.5 text-xs", toneClass)}>
                 {state.label}
               </span>
             </p>
             <p className="text-xs text-pretty text-muted-foreground">{state.hint}</p>
+            {supported && configured && permission !== "denied" ? (
+              <p className="text-xs text-pretty text-muted-foreground">
+                Install Ownspece as an app for its icon and app name in system alerts. In a browser tab, the browser and operating system control how alerts are labeled.
+              </p>
+            ) : null}
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
           {supported && configured && permission !== "denied" ? (
             subscribed ? (
+              <>
+              <Button variant="outline" size="sm" disabled={testingPush} onClick={() => void onTestPush()}>
+                {testingPush ? "Sending…" : "Test alert"}
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -751,6 +778,7 @@ function DevicePanel({
               >
                 Turn off
               </Button>
+              </>
             ) : (
               <Button size="sm" disabled={subscribing} onClick={() => void onSubscribe()}>
                 {subscribing ? "Turning on…" : "Turn on"}
