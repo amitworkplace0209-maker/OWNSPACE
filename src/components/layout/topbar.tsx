@@ -1,5 +1,5 @@
 import { TopbarInner } from "@/components/layout/topbar-inner";
-import type { AppUser, AppNotification } from "@/types";
+import type { AppUser } from "@/types";
 
 /**
  * Server wrapper for the topbar.
@@ -11,17 +11,14 @@ import type { AppUser, AppNotification } from "@/types";
 export async function Topbar({
   user,
   unreadCount,
-  notifications,
 }: {
   user: AppUser;
   unreadCount: number;
-  notifications: AppNotification[];
 }) {
   return (
     <TopbarInner
       user={user}
       unreadCount={unreadCount}
-      notifications={notifications}
     />
   );
 }

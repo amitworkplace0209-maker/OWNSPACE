@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 import {
   Search,
@@ -14,7 +14,6 @@ import {
   NotebookPen,
   AlarmClock,
   Download,
-  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,17 +26,15 @@ import { openCommandPalette } from "@/components/layout/command-palette";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
 import { useAppBadge } from "@/hooks/use-notification-actions";
 import { SyncIndicator } from "@/components/layout/sync-indicator";
-import type { AppUser, AppNotification } from "@/types";
+import type { AppUser } from "@/types";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { markAllNotificationsReadAction } from "@/lib/actions/notifications";
 import { cn } from "cn";
 
 /**
@@ -62,55 +59,6 @@ const QUICK_CREATE = [
   { title: "New event", href: "/calendar?new=1", icon: CalendarDays },
 ];
 
-/**
- * Where each kind of notification sends you when opened.
- *
- * The dropdown is a summary, not a dead list: tapping an unread row that does
- * nothing is worse than not showing it at all, because it looks like the app
- * dropped the tap. `system` has no page of its own, so it falls through to the
- * notification centre rather than to a 404.
- */
-const NOTIFICATION_ROUTES: Record<AppNotification["type"], string> = {
-  reminder: "/reminders",
-  task: "/tasks",
-  project: "/projects",
-  system: "/notifications",
-};
-
-/** Relative time for the dropdown. Anything older than a day gets a date. */
-function relativeTime(iso: string): string {
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return "";
-
-  const seconds = Math.round((then - Date.now()) / 1000);
-  const absolute = Math.abs(seconds);
-
-  if (absolute < 60) return "just now";
-
-  const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
-    ["minute", 60],
-    ["hour", 3600],
-    ["day", 86400],
-  ];
-
-  for (const [unit, size] of units) {
-    if (absolute < size * 60 || unit === "day") {
-      if (unit === "day" && absolute >= 86400 * 7) {
-        return new Date(iso).toLocaleDateString(undefined, {
-          day: "numeric",
-          month: "short",
-        });
-      }
-      return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(
-        Math.round(seconds / size),
-        unit
-      );
-    }
-  }
-
-  return "";
-}
-
 /** Platform detection cannot change mid-session, so there is nothing to watch. */
 function subscribeToNothing() {
   return () => {};
@@ -131,13 +79,10 @@ function subscribeToNothing() {
 export function TopbarInner({
   user,
   unreadCount,
-  notifications,
 }: {
   user: AppUser;
   unreadCount: number;
-  notifications: AppNotification[];
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const [query, setQuery] = React.useState("");
   const { canInstall, promptInstall } = usePwaInstall();
@@ -191,11 +136,6 @@ export function TopbarInner({
     if (!trimmed) return;
     openCommandPalette(trimmed);
     setQuery("");
-  }
-
-  async function markAllRead() {
-    await markAllNotificationsReadAction();
-    router.refresh();
   }
 
   async function install() {
@@ -318,95 +258,28 @@ export function TopbarInner({
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className={cn(
-                      "relative transition-colors duration-200",
-                      ringing && "animate-bell-ring text-primary"
-                    )}
-                    aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ""}`}
-                  >
-                    <Bell className="size-4" />
-                    {unreadCount > 0 ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-destructive text-[9px] font-bold text-destructive-foreground ring-2 ring-background transition-transform duration-200"
-                      >
-                        {unreadCount > 99 ? "99+" : unreadCount}
-                      </span>
-                    ) : null}
-                  </Button>
-                }
-              />
-              <DropdownMenuContent align="end" className="w-80 p-0">
-                <div className="flex items-center justify-between px-3 py-2">
-                  <DropdownMenuLabel className="px-0">
-                    Notifications
-                  </DropdownMenuLabel>
-                  {unreadCount > 0 ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 px-2 text-xs transition-colors duration-150 hover:bg-primary/10 hover:text-primary"
-                      onClick={() => void markAllRead()}
-                    >
-                      Mark all read
-                    </Button>
-                  ) : null}
-                </div>
-                <DropdownMenuSeparator className="my-0" />
-                {notifications.length === 0 ? (
-                  <div className="flex flex-col items-center gap-1 py-8 text-center">
-                    <Sparkles
-                      aria-hidden="true"
-                      className="size-5 text-muted-foreground/50"
-                    />
-                    <p className="text-sm text-muted-foreground">
-                      You&apos;re all caught up
-                    </p>
-                  </div>
-                ) : (
-                  <ul className="max-h-80 overflow-y-auto">
-                    {notifications.map((notification) => (
-                      <li key={notification.id}>
-                        <Link
-                          href={NOTIFICATION_ROUTES[notification.type]}
-                          className={cn(
-                            "flex flex-col gap-0.5 border-b border-border/50 px-3 py-2.5",
-                            "transition-colors duration-150 hover:bg-accent/50",
-                            "last:border-0",
-                            notification.read_at === null && "bg-accent/30"
-                          )}
-                        >
-                          <p className="text-sm leading-tight font-medium">
-                            {notification.title}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {relativeTime(notification.created_at)}
-                          </p>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <DropdownMenuSeparator className="my-0" />
-                <div className="p-1">
-                  <Link href="/notifications" className="block">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="w-full transition-colors duration-150"
-                    >
-                      View all notifications
-                    </Button>
-                  </Link>
-                </div>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Button
+              render={<Link href="/notifications" />}
+              variant="ghost"
+              size="icon-sm"
+              className={cn(
+                "relative transition-colors duration-200",
+                ringing && "animate-bell-ring text-primary",
+                pathname === "/notifications" && "bg-accent text-primary"
+              )}
+              aria-label={`Open notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
+              title="Notifications"
+            >
+              <Bell className="size-4" />
+              {unreadCount > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-destructive text-[9px] font-bold text-destructive-foreground ring-2 ring-background transition-transform duration-200"
+                >
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              ) : null}
+            </Button>
 
             <ThemeToggle />
 

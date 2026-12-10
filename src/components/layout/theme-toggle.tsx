@@ -13,6 +13,7 @@ import {
 import { setThemeAction } from "@/lib/actions/profile";
 import { updateAppearance } from "@/lib/appearance-store";
 import { themeModes, type Theme } from "@/config/appearance";
+import { cn } from "cn";
 
 const MODE_ICONS = {
   light: Sun,
@@ -20,6 +21,13 @@ const MODE_ICONS = {
   amoled: MoonStar,
   system: Monitor,
 } as const satisfies Record<Theme, React.ElementType>;
+
+const MODE_TILES: Record<Theme, string> = {
+  light: "bg-amber-500/15 text-amber-600 dark:text-amber-300",
+  dark: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300",
+  amoled: "bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300",
+  system: "bg-sky-500/15 text-sky-600 dark:text-sky-300",
+};
 
 /**
  * Theme picker.
@@ -40,6 +48,15 @@ export function ThemeToggle({
   showLabel?: boolean;
 }) {
   const { theme, setTheme } = useTheme();
+  const [open, setOpen] = React.useState(false);
+
+  // A small picker should not linger over the page after it has served its
+  // purpose. Selecting an option closes it sooner through the menu itself.
+  React.useEffect(() => {
+    if (!open) return;
+    const timeout = window.setTimeout(() => setOpen(false), 5_000);
+    return () => window.clearTimeout(timeout);
+  }, [open]);
 
   const mounted = React.useSyncExternalStore(
     EMPTY_SUBSCRIBE,
@@ -61,7 +78,7 @@ export function ThemeToggle({
   }
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
         render={
           <Button
@@ -77,7 +94,11 @@ export function ThemeToggle({
           </Button>
         }
       />
-      <DropdownMenuContent align={align} className="w-52">
+      <DropdownMenuContent align={align} className="w-[min(19rem,calc(100vw-1rem))] p-3">
+        <p className="px-1 pb-2 text-xs font-semibold tracking-wide text-muted-foreground">
+          Choose appearance
+        </p>
+        <div className="grid grid-cols-2 gap-2">
         {themeModes.map((mode) => {
           const Icon = MODE_ICONS[mode.id];
           const active = current === mode.id;
@@ -85,21 +106,29 @@ export function ThemeToggle({
             <DropdownMenuItem
               key={mode.id}
               onClick={() => choose(mode.id)}
-              className="gap-2"
+              className={cn(
+                "flex min-h-24 flex-col items-start justify-between rounded-xl border p-3 transition-all duration-200",
+                active
+                  ? "border-primary/50 bg-primary/[0.07] shadow-sm ring-1 ring-primary/20"
+                  : "border-border/60 bg-card/60 hover:border-primary/30 hover:bg-accent/50"
+              )}
             >
-              <Icon className={active ? "text-primary" : undefined} />
-              <span className="flex flex-col items-start">
-                <span>{mode.label}</span>
-                <span className="text-[11px] leading-tight text-muted-foreground">
+              <span className="flex w-full items-center justify-between">
+                <span className={cn("flex size-8 items-center justify-center rounded-lg", MODE_TILES[mode.id])}>
+                  <Icon aria-hidden="true" className="size-4" />
+                </span>
+                {active ? <Check className="size-4 text-primary" /> : null}
+              </span>
+              <span className="flex flex-col items-start gap-0.5">
+                <span className="text-sm font-medium">{mode.label}</span>
+                <span className="line-clamp-2 text-[10px] leading-tight text-muted-foreground">
                   {mode.description}
                 </span>
               </span>
-              {active ? (
-                <Check className="ml-auto size-4 shrink-0 self-center text-primary" />
-              ) : null}
             </DropdownMenuItem>
           );
         })}
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   );

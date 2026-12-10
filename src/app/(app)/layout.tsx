@@ -36,7 +36,7 @@ export default async function AppLayout({
   // Both in flight together: three sequential awaits would make every navigation
   // in the app pay for three round trips in series.
   const [notificationData, fireableReminders, security, signedInGrant] = await Promise.all([
-    getNotificationCenterData({ limit: 5 }),
+    getNotificationCenterData({ limit: 0 }),
     getFireableReminders(),
     getAppLockState(),
     // Whether this session has just proved the MPIN by signing in. Read on the
@@ -91,7 +91,6 @@ export default async function AppLayout({
         <Topbar
           user={sessionUser}
           unreadCount={notificationData.unreadCount}
-          notifications={notificationData.notifications}
         />
         {/* Above the content, below the topbar: an offline user should never
             have to be on the dashboard to find out they are offline. */}
