@@ -76,14 +76,17 @@ function vapidToken(audience: string, subject: string, keys: { publicKey: string
   const signature = sign(
     "sha256",
     Buffer.from(signingInput),
-    createPrivateKey({
-      key: Buffer.from(keys.privateKey, "base64url"),
-      format: "der",
-      type: "pkcs8",
-    })
+    {
+      key: createPrivateKey({
+        key: Buffer.from(keys.privateKey, "base64url"),
+        format: "der",
+        type: "pkcs8",
+      }),
+      // JWS requires the 64-byte IEEE-P1363 r||s form. Node defaults to
+      // ASN.1 DER for ECDSA, which push services reject as an invalid VAPID JWT.
+      dsaEncoding: "ieee-p1363",
+    }
   );
-
-  // Node signs raw r||s, which is exactly what JWS wants — no conversion.
   return `${signingInput}.${b64url(signature)}`;
 }
 
@@ -158,9 +161,11 @@ export async function sendPush(
 export async function sendPushToUser(
   subscriptions: PushSubscriptionRecord[],
   payload: PushPayload
-): Promise<{ delivered: number; dead: string[] }> {
+): Promise<{ delivered: number; dead: string[]; rejectedStatuses: number[] }> {
   const keys = readVapidKeys();
-  if (!keys || subscriptions.length === 0) return { delivered: 0, dead: [] };
+  if (!keys || subscriptions.length === 0) {
+    return { delivered: 0, dead: [], rejectedStatuses: [] };
+  }
 
   const results = await Promise.all(
     subscriptions.map(async (subscription) => ({
@@ -174,6 +179,11 @@ export async function sendPushToUser(
     dead: results
       .filter((entry) => !entry.result.ok && entry.result.reason === "gone")
       .map((entry) => entry.id),
+    // Keep status codes for actionable diagnostics without exposing device
+    // endpoints or push-service response bodies to the UI.
+    rejectedStatuses: results
+      .map((entry) => (entry.result.ok ? undefined : entry.result.status))
+      .filter((status): status is number => status !== undefined),
   };
 }
 

@@ -156,6 +156,19 @@ export function usePushSubscription({
           return;
         }
 
+        // A subscription is bound to the VAPID public key used when it was
+        // created. If the server key was rotated, the browser can still report
+        // a local subscription while every push is rejected. Remove that stale
+        // server row and ask the user to subscribe again with the current key.
+        const applicationServerKey = await resolveApplicationServerKey();
+        if (!matchesApplicationServerKey(existing, applicationServerKey)) {
+          const removed = await removePushSubscriptionAction(existing.endpoint);
+          if (removed.error) throw new Error(removed.error);
+          await existing.unsubscribe();
+          if (!cancelled) setSubscribed(false);
+          return;
+        }
+
         // Only report "on" when the *server* also has the subscription. A local
         // one can outlive its row — a wiped table, a re-generated key pair — and
         // a toggle that reads on while pushes go nowhere is the worst state to
@@ -221,15 +234,23 @@ export function usePushSubscription({
       }
 
       const registration = await waitForServiceWorker();
-      const subscription =
-        (await registration.pushManager.getSubscription()) ??
-        (await registration.pushManager.subscribe({
+      const applicationServerKey = await resolveApplicationServerKey();
+      let subscription = await registration.pushManager.getSubscription();
+
+      if (subscription && !matchesApplicationServerKey(subscription, applicationServerKey)) {
+        const removed = await removePushSubscriptionAction(subscription.endpoint);
+        if (removed.error) throw new Error(removed.error);
+        await subscription.unsubscribe();
+        subscription = null;
+      }
+
+      subscription ??= await registration.pushManager.subscribe({
           userVisibleOnly: true,
           // `ArrayBuffer` rather than a `Uint8Array`: lib.dom types the key as a
           // BufferSource, and a `Uint8Array<ArrayBufferLike>` is not assignable
           // to it because its buffer may be a SharedArrayBuffer.
-          applicationServerKey: (await resolveApplicationServerKey()).buffer as ArrayBuffer,
-        }));
+          applicationServerKey: applicationServerKey.buffer as ArrayBuffer,
+        });
 
       const json = subscription.toJSON();
       const endpoint = subscription.endpoint;
@@ -313,6 +334,20 @@ async function resolveApplicationServerKey(): Promise<Uint8Array> {
     bytes[index] = binary.charCodeAt(index);
   }
   return bytes;
+}
+
+/** True only when an existing browser subscription uses the server's key. */
+function matchesApplicationServerKey(
+  subscription: PushSubscription,
+  expected: Uint8Array
+): boolean {
+  const actual = subscription.options.applicationServerKey;
+  if (!actual) return false;
+  const bytes = new Uint8Array(actual);
+  return (
+    bytes.length === expected.length &&
+    bytes.every((value, index) => value === expected[index])
+  );
 }
 
 /** A short, recognisable name for this device in the device list. */

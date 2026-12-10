@@ -212,7 +212,12 @@ export async function sendTestPushAction(): Promise<{ error?: string; delivered?
   }
   revalidatePath("/notifications");
   if (result.delivered === 0) {
-    return { error: "The inbox entry was saved, but no device accepted the push. Check this server's VAPID settings and re-enable notifications." };
+    const rejectedStatus = result.rejectedStatuses[0];
+    return {
+      error: rejectedStatus
+        ? `The inbox entry was saved, but the push service rejected this device (HTTP ${rejectedStatus}). Turn notifications off and on again to refresh this device's secure subscription.`
+        : "The inbox entry was saved, but no device accepted the push. Check this server's VAPID settings and re-enable notifications.",
+    };
   }
   return { delivered: result.delivered };
 }

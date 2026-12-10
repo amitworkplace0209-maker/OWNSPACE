@@ -95,6 +95,10 @@ describe("push transport without a key pair", () => {
     expect(validateVapidKeys().ok).toBe(false);
     // Must be a no-op rather than an error, so an unconfigured deployment
     // still runs every other notification path.
-    expect(await sendPushToUser([], { title: "x" })).toEqual({ delivered: 0, dead: [] });
+    expect(await sendPushToUser([], { title: "x" })).toEqual({
+      delivered: 0,
+      dead: [],
+      rejectedStatuses: [],
+    });
   });
 });
