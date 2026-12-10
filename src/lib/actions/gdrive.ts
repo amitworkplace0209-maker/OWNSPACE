@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserOrRedirect, friendlyError } from "@/lib/actions/helpers";
 import {
   buildGDriveAuthUrl,
+  gdriveCallbackUrl,
   driveCreateFolder,
   driveGetFolder,
   driveGetQuota,
@@ -106,6 +107,13 @@ export async function startGDriveAuthAction(
   });
 
   const requestUrl = await currentRequestUrl();
+  const callbackUrl = gdriveCallbackUrl(requestUrl);
+  if (new URL(callbackUrl).origin !== new URL(requestUrl).origin) {
+    return {
+      ok: false,
+      error: `Open Ownspece at ${new URL(callbackUrl).origin} and start the Google Drive connection there.`,
+    };
+  }
   return { ok: true, data: { url: buildGDriveAuthUrl(requestUrl, state), expectedEmail } };
 }
 

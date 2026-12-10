@@ -12,6 +12,7 @@ export const metadata = {
 const ERROR_MESSAGES: Record<string, string> = {
   not_configured: "Google Drive is not configured on this server.",
   denied: "Google Drive access was cancelled.",
+  google_oauth_error: "Google could not authorize this connection.",
   state_mismatch: "That sign-in attempt expired. Start again from this page.",
   no_code: "Google did not return an authorisation code.",
   no_email: "Google did not report which account was authorised.",
@@ -31,6 +32,7 @@ export default async function GDrivePage({
     detail?: string;
     expected?: string;
     actual?: string;
+    googleError?: string;
   }>;
 }) {
   await requireUser();
@@ -64,6 +66,7 @@ export default async function GDrivePage({
         kind: "error",
         message: [
           ERROR_MESSAGES[params.error] ?? "Google Drive sign-in failed.",
+          params.googleError ? `Google error: ${params.googleError}.` : null,
           params.detail?.replace(/[\r\n\u0000-\u001f]/g, " ").slice(0, 200),
         ]
           .filter(Boolean)

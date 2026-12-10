@@ -26,6 +26,7 @@ but signing in with an MPIN does not, and the login form says so.
 | `VAPID_PRIVATE_KEY`   | No     | No          | The signing half of the key pair. Never leaves the server. |
 | `VAPID_SUBJECT`       | Yes    | Yes         | The contact the push services use. `mailto:` or `https:`. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | No | No | The Drive integration. The Drive pages say "not configured" without them. |
+| `GOOGLE_REDIRECT_URI` | No | No | Optional canonical Drive OAuth callback; set to the exact authorized production URI, e.g. `https://ownspace-three.vercel.app/auth/gdrive/callback`. |
 
 ## Rules
 

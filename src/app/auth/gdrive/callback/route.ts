@@ -33,8 +33,17 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
 
-  if (searchParams.get("error")) {
-    return redirectTo(new URLSearchParams({ error: "denied" }));
+  const googleError = searchParams.get("error");
+  if (googleError) {
+    const safeCode = /^[a-z0-9_]+$/i.test(googleError) ? googleError : "unknown";
+    const detail = (searchParams.get("error_description") ?? "")
+      .replace(/[\r\n\u0000-\u001f]/g, " ")
+      .slice(0, 180);
+    return redirectTo(new URLSearchParams({
+      error: "google_oauth_error",
+      googleError: safeCode,
+      ...(detail ? { detail } : {}),
+    }));
   }
 
   const cookieStore = await cookies();

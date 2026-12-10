@@ -45,6 +45,25 @@ function googleEnv(): { clientId: string; clientSecret: string } {
  * straight into the auth URL.
  */
 export function gdriveCallbackUrl(requestUrl: string): string {
+  const configured =
+    process.env.GOOGLE_REDIRECT_URI?.trim() ||
+    (process.env.VERCEL_ENV === "production"
+      ? "https://ownspace-three.vercel.app/auth/gdrive/callback"
+      : "");
+  if (configured) {
+    const callback = new URL(configured);
+    const isLocalhost = callback.hostname === "localhost" || callback.hostname === "127.0.0.1";
+    if (
+      callback.pathname !== "/auth/gdrive/callback" ||
+      callback.search ||
+      callback.hash ||
+      (callback.protocol !== "https:" && !isLocalhost)
+    ) {
+      throw new Error("GOOGLE_REDIRECT_URI must be an HTTPS URL ending in /auth/gdrive/callback.");
+    }
+    return callback.toString();
+  }
+
   const url = new URL(requestUrl);
   return `${url.origin}/auth/gdrive/callback`;
 }
