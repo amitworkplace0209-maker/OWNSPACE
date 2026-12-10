@@ -5,6 +5,13 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { processDueRemindersAction } from "@/lib/actions/notifications";
 import { showSystemNotification } from "@/lib/notifications/system.client";
+import { useOnlineStatus } from "@/hooks/use-online-status";
+import { readReminderCache } from "@/lib/offline/reminder-cache.client";
+import { readTaskCache } from "@/lib/offline/task-cache.client";
+import { SYNC_STATUS_EVENT } from "@/lib/offline/sync-events";
+import type { CachedReminder } from "@/lib/offline/reminder-cache";
+import type { CachedTask } from "@/lib/offline/task-cache";
+import type { ReminderListItem } from "@/lib/reminder-logic";
 import {
   buildDigest,
   planDelivery,
@@ -13,7 +20,6 @@ import {
   type NotifiableReminder,
   type NotifySettings,
 } from "@/lib/reminder-notify";
-import type { ReminderListItem } from "@/lib/reminder-logic";
 
 /**
  * The reminder notification scheduler.
@@ -117,7 +123,7 @@ function fireTimeOf(reminder: { remind_at: string; advance_minutes?: number | nu
 }
 
 /** A snoozed reminder fires at its pushed-out time, not its original one. */
-function isLiveReminder(reminder: ReminderListItem): boolean {
+function isLiveReminder(reminder: { status: string; snoozed_until?: string | null }): boolean {
   if (reminder.status === "snoozed") {
     if (!reminder.snoozed_until) return false;
     return new Date(reminder.snoozed_until).getTime() <= Date.now();
@@ -166,24 +172,26 @@ function raiseAlert(reminder: NotifiableReminder, settings: NotifySettings): voi
 
   // Fire and forget: the toast has already been raised, and a system alert
   // that takes a moment to appear is still an alert that appears.
+  const isTask = reminder.id.startsWith("task:");
+  const entityId = reminder.id.replace(/^(reminder|task):/, "");
   void showSystemNotification({
     title: reminder.title || "Reminder",
     body: detail,
     tag: `ownspece-reminder-${reminder.id}`,
     renotify: true,
-    url: "/reminders",
-    type: "reminder",
-    entityId: reminder.id,
+    url: isTask ? "/tasks" : "/reminders",
+    type: isTask ? "task" : "reminder",
+    entityId,
     // A critical reminder keeps its alert on screen until it is dealt with;
     // an ordinary one goes away on its own, like every other notification on
     // the phone.
     requireInteraction: reminder.priority === "urgent",
     // The action buttons are what make a web notification feel native:
     // "Done" and "Snooze" resolve without opening the app.
-    actions: [
+    ...(!isTask ? { actions: [
       { action: "complete", title: "Done" },
       { action: "snooze", title: "Snooze 10m" },
-    ],
+    ] } : {}),
   });
 }
 
@@ -227,6 +235,51 @@ export function ReminderNotifier({
   enabled?: boolean;
 }) {
   const router = useRouter();
+  const online = useOnlineStatus();
+  const [offlineRows, setOfflineRows] = React.useState<NotifiableReminder[]>([]);
+  const [cacheRevision, setCacheRevision] = React.useState(0);
+
+  React.useEffect(() => {
+    const refreshCache = () => setCacheRevision((revision) => revision + 1);
+    window.addEventListener(SYNC_STATUS_EVENT, refreshCache);
+    return () => window.removeEventListener(SYNC_STATUS_EVENT, refreshCache);
+  }, []);
+
+  // The app shell and its IndexedDB snapshots remain available offline. Load
+  // those rows into the same scheduler so a cached reminder or today's task
+  // can still alert while the app is open without a connection.
+  React.useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    void Promise.all([readReminderCache(userId), readTaskCache(userId)]).then(
+      ([reminderSnapshot, taskSnapshot]) => {
+        if (cancelled) return;
+        const cachedReminders = (reminderSnapshot?.reminders ?? [])
+          .filter((row) => row.is_enabled && (row.status === "pending" || row.status === "snoozed"))
+          .map((row: CachedReminder) => ({ ...row, id: `reminder:${row.id}` }));
+        const today = new Date();
+        const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+        const cachedTasks = (taskSnapshot?.tasks ?? [])
+          .filter((task) => task.due_date === todayKey && task.status !== "done" && task.status !== "cancelled")
+          .map((task: CachedTask) => ({
+            id: `task:${task.id}`,
+            title: `Due today: ${task.title}`,
+            description: task.project_name ? `Today · ${task.project_name}` : "Task due today",
+            note: task.description,
+            priority: task.priority,
+            status: "pending",
+            is_enabled: true,
+            // Explicit task reminders keep their chosen time. A task with only
+            // a due date gets a morning alert; late opens still catch it once.
+            remind_at: task.reminder_at ?? `${todayKey}T09:00:00`,
+            snoozed_until: null,
+            advance_minutes: 0,
+          }));
+        setOfflineRows([...cachedReminders, ...cachedTasks]);
+      }
+    );
+    return () => { cancelled = true; };
+  }, [cacheRevision, userId, online]);
 
   // Refs, not state: the tick must read the current value, and state updaters
   // have to stay pure.
@@ -255,13 +308,16 @@ export function ReminderNotifier({
   // keeps the reminders page's own feed honest without a dashboard visit, and
   // it is a no-op when nothing is due.
   React.useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !online) return;
     void processDueRemindersAction().then((result) => {
       // Refresh only when something actually fired, so a quiet minute does not
       // cause a pointless server round trip on every mount.
       if (!result.error && result.count > 0) router.refresh();
+    }).catch(() => {
+      // Network loss between the online check and action is expected. The
+      // IndexedDB scheduler below still covers cached items on this device.
     });
-  }, [enabled, router]);
+  }, [enabled, online, router]);
 
   React.useEffect(() => {
     if (!enabled || !userId) return;
@@ -295,9 +351,25 @@ export function ReminderNotifier({
       const now = new Date();
       const settings = syncBrowserPermission(readNotifySettings());
 
-      const due = reminders.filter(
+      const combined = new Map<string, NotifiableReminder>();
+      for (const reminder of reminders) {
+        combined.set(`reminder:${reminder.id}`, {
+          ...reminder,
+          id: `reminder:${reminder.id}`,
+        });
+      }
+      // Only use the cached snapshot when disconnected; online rows come from
+      // the server-rendered current snapshot and must win over older cache data.
+      if (!navigator.onLine) {
+        for (const reminder of offlineRows) combined.set(reminder.id, reminder);
+      }
+      const due = [...combined.values()].filter(
         (reminder) =>
           !firedRef.current[reminder.id] &&
+          !(
+            reminder.id.startsWith("reminder:") &&
+            firedRef.current[reminder.id.slice("reminder:".length)]
+          ) &&
           isLiveReminder(reminder) &&
           fireTimeOf(reminder) <= now.getTime()
       );
@@ -341,7 +413,7 @@ export function ReminderNotifier({
     tick();
 
     return () => window.clearInterval(id);
-  }, [enabled, markFired, reminders, userId]);
+  }, [enabled, markFired, offlineRows, reminders, userId]);
 
   return null;
 }

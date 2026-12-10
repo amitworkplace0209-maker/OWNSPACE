@@ -77,10 +77,17 @@ const typeBadge: Record<NotificationType, string> = {
 
 /** Icon and colour per type, so a row is identifiable before it is read. */
 const typeStyle: Record<NotificationType, string> = {
-  reminder: "bg-warning/15 text-warning",
-  task: "bg-info/15 text-info",
-  project: "bg-primary/15 text-primary",
-  system: "bg-muted text-muted-foreground",
+  reminder: "bg-amber-500/15 text-amber-600 ring-amber-500/20 dark:text-amber-300",
+  task: "bg-sky-500/15 text-sky-600 ring-sky-500/20 dark:text-sky-300",
+  project: "bg-violet-500/15 text-violet-600 ring-violet-500/20 dark:text-violet-300",
+  system: "bg-emerald-500/15 text-emerald-600 ring-emerald-500/20 dark:text-emerald-300",
+};
+
+const typeAccent: Record<NotificationType, string> = {
+  reminder: "border-l-amber-500",
+  task: "border-l-sky-500",
+  project: "border-l-violet-500",
+  system: "border-l-emerald-500",
 };
 
 const typeIcon: Record<NotificationType, React.ReactNode> = {
@@ -584,8 +591,11 @@ function NotificationRow({
   return (
     <li
       className={cn(
-        "group flex items-start gap-3 border-b border-border/50 px-4 py-3 transition last:border-0",
-        unread ? "bg-accent/30" : "hover:bg-accent/20",
+        "group relative flex items-start gap-3 border-b border-border/50 border-l-2 px-4 py-3 transition duration-200 last:border-b-0",
+        typeAccent[n.type],
+        unread
+          ? "bg-gradient-to-r from-primary/[0.07] via-accent/30 to-transparent shadow-[inset_0_1px_0_hsl(var(--foreground)/0.025)]"
+          : "border-l-transparent hover:bg-accent/20",
         "focus-within:bg-accent/20"
       )}
     >
@@ -599,8 +609,8 @@ function NotificationRow({
       <span
         aria-hidden="true"
         className={cn(
-          "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full",
-          unread ? typeStyle[n.type] : "bg-muted text-muted-foreground"
+          "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 shadow-sm transition-transform duration-200 group-hover:scale-105",
+          unread ? typeStyle[n.type] : "bg-muted text-muted-foreground ring-border/60"
         )}
       >
         {unread ? typeIcon[n.type] : <MailOpen className="size-4" />}

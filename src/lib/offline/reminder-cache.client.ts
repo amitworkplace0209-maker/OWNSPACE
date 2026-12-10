@@ -33,6 +33,7 @@ import {
   type QueuedReminderMutation,
   type ReminderCacheSnapshot,
 } from "@/lib/offline/reminder-cache";
+import { announceSyncChange } from "@/lib/offline/sync-events";
 
 const DB_NAME = `ownspece-reminders-v${REMINDER_CACHE_VERSION}`;
 const DB_VERSION = 1;
@@ -165,6 +166,7 @@ export async function writeReminderCache(
   };
 
   await save(snapshot);
+  announceSyncChange();
   return snapshot;
 }
 
@@ -201,6 +203,7 @@ export async function queueReminderMutation(
   };
 
   await save(snapshot);
+  announceSyncChange();
   return { snapshot, id: entry.id };
 }
 
@@ -213,6 +216,7 @@ export async function settleQueuedReminder(
   if (!existing) return;
   const { reminders, queue } = settleMutation(existing.reminders, existing.queue, queuedId);
   await save({ ...existing, reminders, queue });
+  announceSyncChange();
 }
 
 /** Wipes this user's cache — called on sign-out so nothing is left behind. */

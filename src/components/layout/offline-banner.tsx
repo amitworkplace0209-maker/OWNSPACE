@@ -70,7 +70,7 @@ export function OfflineBanner() {
         <span className="font-medium">You&apos;re offline.</span>{" "}
         {editableOffline ? (
           <>
-            You can keep editing &mdash; changes sync when you reconnect.
+            Saved tasks and reminders can alert while the app is open; edits sync when you reconnect.
           </>
         ) : (
           <>
