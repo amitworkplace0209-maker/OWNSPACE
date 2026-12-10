@@ -19,7 +19,6 @@ import {
   HardDriveDownload,
   Link2,
   Loader2,
-  Mail,
   Plus,
   RefreshCw,
   Search,
@@ -53,6 +52,7 @@ import {
 import type { GDriveLinkedFile, GDriveLinkSummary } from "@/lib/dal/gdrive";
 import type { DriveItem, DriveQuota } from "@/lib/gdrive";
 import { formatFileSize, formatRelativeTime } from "@/lib/format";
+import { getDriveViewLink } from "@/lib/gdrive-links";
 import { cn } from "cn";
 import type { GDriveConnection, Project } from "@/types";
 
@@ -954,13 +954,17 @@ function DriveItemCard({
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5">
-        {item.webViewLink ? (
+        {getDriveViewLink(item.id, item.webViewLink, item.webContentLink) ? (
           <Button
             variant="ghost"
             size="icon-sm"
             aria-label={`Open ${item.name} in Drive`}
             render={
-              <a href={item.webViewLink} target="_blank" rel="noreferrer noopener" />
+              <a
+                href={getDriveViewLink(item.id, item.webViewLink, item.webContentLink) ?? undefined}
+                target="_blank"
+                rel="noreferrer noopener"
+              />
             }
           >
             <ExternalLink className="size-3.5" />
@@ -1124,12 +1128,18 @@ function LinkedFiles({
                   </p>
                 </div>
 
-                {file.web_link ? (
+                {getDriveViewLink(file.drive_file_id, file.web_link) ? (
                   <Button
                     variant="ghost"
                     size="icon-sm"
                     aria-label={`Open ${file.drive_name} in Drive`}
-                    render={<a href={file.web_link} target="_blank" rel="noreferrer noopener" />}
+                    render={
+                      <a
+                        href={getDriveViewLink(file.drive_file_id, file.web_link) ?? undefined}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                      />
+                    }
                   >
                     <ExternalLink className="size-3.5" />
                   </Button>

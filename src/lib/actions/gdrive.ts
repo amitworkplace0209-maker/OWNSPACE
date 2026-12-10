@@ -18,6 +18,7 @@ import {
   type DriveQuota,
 } from "@/lib/gdrive";
 import { getGDriveAccessToken } from "@/lib/gdrive";
+import { getDriveViewLink } from "@/lib/gdrive-links";
 
 /** An action that returns a value. `data` is guaranteed present when ok. */
 export type GDriveResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -326,7 +327,7 @@ export async function attachDriveFileAction(input: {
       mime_type: input.item.mimeType?.slice(0, 200) ?? null,
       size_bytes: input.item.size ? Number(input.item.size) : null,
       modified_at: input.item.modifiedTime ?? null,
-      web_link: input.item.webViewLink ?? input.item.webContentLink,
+      web_link: getDriveViewLink(input.item.id, input.item.webViewLink, input.item.webContentLink),
     })
     .select("id")
     .single();

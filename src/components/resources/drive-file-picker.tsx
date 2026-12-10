@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { listGDriveFilesAction } from "@/lib/actions/gdrive";
 import { formatFileSize } from "@/lib/format";
+import { getDriveViewLink } from "@/lib/gdrive-links";
 import { cn } from "cn";
 import type { DriveItem } from "@/lib/gdrive";
 import type { GDriveConnection } from "@/types";
@@ -163,7 +164,7 @@ export function DriveFilePicker({
         name: item.name,
         mimeType: item.mimeType,
         size: item.size ? Number(item.size) : null,
-        webLink: item.webViewLink ?? item.webContentLink,
+        webLink: getDriveViewLink(item.id, item.webViewLink, item.webContentLink),
       },
     });
   }
