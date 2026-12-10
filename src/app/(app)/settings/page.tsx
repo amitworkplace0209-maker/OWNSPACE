@@ -21,6 +21,10 @@ import {
   type LockSettings,
 } from "@/components/security/app-lock-settings";
 import { DeviceUnlockSettings } from "@/components/security/device-unlock-settings";
+import Link from "next/link";
+import { AlarmClock, BellRing } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { NotificationSettingsButton } from "@/components/reminders/notification-settings";
 import { getAppLockState } from "@/lib/dal/security";
 
 export const metadata: Metadata = {
@@ -113,6 +117,23 @@ export default async function SettingsPage() {
             />
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Alerts &amp; reminders</CardTitle>
+            <CardDescription>Create a reminder and tune how this device alerts you.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-2">
+            <Button render={<Link href="/reminders?new=1" />}>
+              <AlarmClock /> Create reminder
+            </Button>
+            <NotificationSettingsButton />
+            <span className="flex basis-full items-center gap-1.5 text-xs text-muted-foreground">
+              <BellRing aria-hidden="true" className="size-3.5" />
+              Choose in-app alerts, system notifications, priority, quiet hours and batching.
+            </span>
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -156,8 +177,7 @@ export default async function SettingsPage() {
         <div>
           <h2 className="text-base font-semibold tracking-tight">Security</h2>
           <p className="text-sm text-muted-foreground">
-            Lock Ownspece behind a single MPIN, so someone with your phone cannot
-            read it. The same MPIN works here, on the lock screen and offline.
+            Protect Ownspece with an MPIN, fingerprint or device PIN. Fingerprint and device PIN can unlock it without retyping your MPIN.
           </p>
         </div>
         <AppLockSettings settings={lockSettings} userId={user.id} />

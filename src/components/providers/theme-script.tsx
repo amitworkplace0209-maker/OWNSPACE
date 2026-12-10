@@ -44,7 +44,20 @@ var f=${JSON.stringify(FIELDS)},d=${JSON.stringify({
   density: DEFAULT_APPEARANCE.density,
   background: DEFAULT_APPEARANCE.background,
 })};
-for(var k in f){var o=f[k],x=s[k];r.setAttribute(o.attr,o.values.indexOf(x)>-1?x:d[k])}
+function customAccent(x){
+ if(typeof x!=="string"||!/^#[0-9a-f]{6}$/i.test(x))return false;
+ var n=parseInt(x.slice(1),16),c=[(n>>16)&255,(n>>8)&255,n&255].map(function(v){v/=255;return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4)});
+ var l=c[0]*0.2126+c[1]*0.7152+c[2]*0.0722,fg=l>0.44?"#111827":"#ffffff",st=r.style;
+ r.setAttribute("data-accent",x.toLowerCase());
+ st.setProperty("--primary",x);st.setProperty("--primary-foreground",fg);st.setProperty("--ring",x);
+ st.setProperty("--primary-alt","color-mix(in srgb, "+x+" 60%, #d946ef)");
+ st.setProperty("--accent","color-mix(in srgb, "+x+" 12%, var(--background))");st.setProperty("--accent-foreground",x);
+ st.setProperty("--sidebar-primary",x);st.setProperty("--sidebar-primary-foreground",fg);st.setProperty("--sidebar-ring",x);
+ st.setProperty("--sidebar-accent","color-mix(in srgb, "+x+" 12%, var(--sidebar))");st.setProperty("--sidebar-accent-foreground",x);
+ for(var i=1;i<=5;i++)st.setProperty("--chart-"+i,"color-mix(in srgb, "+x+" "+(100-(12+i*12))+"%, #ffffff)");
+ return true
+}
+for(var k in f){var o=f[k],x=s[k];if(k==="accent"&&customAccent(x))continue;r.setAttribute(o.attr,o.values.indexOf(x)>-1?x:d[k])}
 }catch(e){}})()`;
 
 export function ThemeScript() {

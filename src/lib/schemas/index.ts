@@ -454,7 +454,10 @@ export const preferencesSchema = z.object({
     .regex(/^\d{2}:\d{2}(:\d{2})?$/, "Enter a valid time (HH:MM)")
     .optional()
     .or(z.literal("")),
-  accent_color: z.enum(ACCENT_IDS).optional(),
+  accent_color: z.union([
+    z.enum(ACCENT_IDS),
+    z.string().regex(/^#[\da-fA-F]{6}$/, "Choose a valid six-digit color."),
+  ]).optional(),
   card_style: z.enum(CARD_STYLE_IDS).optional(),
   density: z.enum(DENSITY_IDS).optional(),
   background_preset: z.enum(BACKGROUND_IDS).optional(),

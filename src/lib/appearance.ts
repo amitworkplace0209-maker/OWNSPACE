@@ -9,6 +9,7 @@ import {
   DEFAULT_THEME,
   DENSITY_IDS,
   THEME_IDS,
+  isCustomAccentColor,
   type AccentColor,
   type BackgroundPreset,
   type CardStyle,
@@ -77,7 +78,10 @@ export function sanitizeAppearance(input: unknown): Appearance {
   >;
   return {
     theme: pick(raw.theme, THEME_IDS, DEFAULT_THEME),
-    accent: pick(raw.accent, ACCENT_IDS, DEFAULT_ACCENT),
+    accent:
+      typeof raw.accent === "string" && isCustomAccentColor(raw.accent)
+        ? (raw.accent.toLowerCase() as AccentColor)
+        : pick(raw.accent, ACCENT_IDS, DEFAULT_ACCENT),
     cardStyle: pick(raw.cardStyle, CARD_STYLE_IDS, DEFAULT_CARD_STYLE),
     density: pick(raw.density, DENSITY_IDS, DEFAULT_DENSITY),
     background: pick(raw.background, BACKGROUND_IDS, DEFAULT_BACKGROUND),
@@ -180,5 +184,42 @@ export function applyAppearanceToDocument(appearance: Appearance): void {
   const root = document.documentElement;
   for (const [attribute, value] of Object.entries(appearanceAttributes(appearance))) {
     root.setAttribute(attribute, value);
+  }
+
+  const customProperties = [
+    "--primary", "--primary-foreground", "--ring", "--primary-alt",
+    "--accent", "--accent-foreground", "--sidebar-primary",
+    "--sidebar-primary-foreground", "--sidebar-ring", "--sidebar-accent",
+    "--sidebar-accent-foreground", "--chart-1", "--chart-2", "--chart-3",
+    "--chart-4", "--chart-5",
+  ];
+
+  if (!isCustomAccentColor(appearance.accent)) {
+    for (const property of customProperties) root.style.removeProperty(property);
+    return;
+  }
+
+  const color = appearance.accent.toLowerCase();
+  const channels = color.slice(1).match(/.{2}/g)?.map((part) => Number.parseInt(part, 16) / 255) ?? [];
+  const luminance = channels.reduce((sum, channel, index) => {
+    const linear = channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    return sum + linear * [0.2126, 0.7152, 0.0722][index];
+  }, 0);
+  const foreground = luminance > 0.44 ? "#111827" : "#ffffff";
+
+  root.style.setProperty("--primary", color);
+  root.style.setProperty("--primary-foreground", foreground);
+  root.style.setProperty("--ring", color);
+  root.style.setProperty("--primary-alt", `color-mix(in srgb, ${color} 60%, #d946ef)`);
+  root.style.setProperty("--accent", `color-mix(in srgb, ${color} 12%, var(--background))`);
+  root.style.setProperty("--accent-foreground", color);
+  root.style.setProperty("--sidebar-primary", color);
+  root.style.setProperty("--sidebar-primary-foreground", foreground);
+  root.style.setProperty("--sidebar-ring", color);
+  root.style.setProperty("--sidebar-accent", `color-mix(in srgb, ${color} 12%, var(--sidebar))`);
+  root.style.setProperty("--sidebar-accent-foreground", color);
+  for (let index = 1; index <= 5; index += 1) {
+    const mix = 12 + index * 12;
+    root.style.setProperty(`--chart-${index}`, `color-mix(in srgb, ${color} ${100 - mix}%, #ffffff)`);
   }
 }

@@ -8,6 +8,7 @@ import {
   sanitizeAppearance,
 } from "@/lib/appearance";
 import type { StoredAppearance } from "@/lib/appearance";
+import { accentPresets } from "@/config/appearance";
 
 const ACCOUNT = {
   theme: "dark",
@@ -74,6 +75,18 @@ describe("sanitizeAppearance", () => {
     const result = sanitizeAppearance({ ...ACCOUNT, density: 2, theme: null });
     expect(result.density).toBe(DEFAULT_APPEARANCE.density);
     expect(result.theme).toBe(DEFAULT_APPEARANCE.theme);
+  });
+
+  it("keeps a valid predefined hex accent and rejects malformed hex", () => {
+    expect(sanitizeAppearance({ accent: "#a13fd2" }).accent).toBe("#a13fd2");
+    expect(sanitizeAppearance({ accent: "#xyz" }).accent).toBe(DEFAULT_APPEARANCE.accent);
+  });
+});
+
+describe("accent presets", () => {
+  it("offers exactly one hundred unique preset colors", () => {
+    expect(accentPresets).toHaveLength(100);
+    expect(new Set(accentPresets.map((preset) => preset.swatch.toLowerCase())).size).toBe(100);
   });
 });
 

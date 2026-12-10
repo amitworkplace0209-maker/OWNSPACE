@@ -9,6 +9,7 @@ import {
   reminderSchema,
   taskSchema,
   tagSchema,
+  preferencesSchema,
 } from "./schemas";
 
 const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
@@ -18,6 +19,24 @@ function form(entries: Record<string, string>): FormData {
   for (const [key, value] of Object.entries(entries)) fd.set(key, value);
   return fd;
 }
+
+describe("preferencesSchema", () => {
+  it("accepts the generated six-digit custom accent values", () => {
+    const result = preferencesSchema.safeParse({
+      default_view: "dashboard",
+      accent_color: "#a13fd2",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects malformed custom accent values", () => {
+    const result = preferencesSchema.safeParse({
+      default_view: "dashboard",
+      accent_color: "#zzzzzz",
+    });
+    expect(result.success).toBe(false);
+  });
+});
 
 describe("taskSchema", () => {
   it("accepts a valid task and normalizes empty dates to null", () => {

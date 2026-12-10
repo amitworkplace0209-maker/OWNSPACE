@@ -147,8 +147,8 @@ export function AppearanceSettings({
       </fieldset>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">Accent color</legend>
-        <div className="flex flex-wrap gap-2">
+        <legend className="text-sm font-medium">Accent color <span className="ml-1 text-xs font-normal text-muted-foreground">100 presets</span></legend>
+        <div className="grid max-h-64 grid-cols-8 gap-2 overflow-y-auto rounded-lg border bg-muted/20 p-3 sm:grid-cols-10">
           {accentPresets.map((preset) => {
             const active = view.accent === preset.id;
             return (

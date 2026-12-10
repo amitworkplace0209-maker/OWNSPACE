@@ -135,7 +135,7 @@ export function AppLockSettings({
             App lock
           </CardTitle>
           <CardDescription>
-            Ask for your MPIN when Ownspece opens, so someone with your phone cannot read it.
+            Lock Ownspece with your MPIN. If fingerprint or a device PIN is set below, it can unlock the app without typing the MPIN each time.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -146,7 +146,7 @@ export function AppLockSettings({
               </p>
               <p className="text-xs text-muted-foreground">
                 {settings.lockEnabled
-                  ? "You will be asked for your MPIN each time the app opens."
+                  ? "Your enrolled fingerprint or device PIN opens the lock first; MPIN remains the secure backup."
                   : "Anyone who opens Ownspece on this device can read everything."}
               </p>
             </div>

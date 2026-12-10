@@ -1,17 +1,3 @@
-export type AccentColor =
-  | "indigo"
-  | "violet"
-  | "blue"
-  | "cyan"
-  | "emerald"
-  | "teal"
-  | "rose"
-  | "orange"
-  | "amber"
-  | "lime"
-  | "fuchsia"
-  | "sky";
-
 export type CardStyle =
   | "default"
   | "elevated"
@@ -58,7 +44,12 @@ export const ACCENT_IDS = [
   "lime",
   "fuchsia",
   "sky",
-] as const satisfies readonly AccentColor[];
+] as const;
+export type AccentColor = (typeof ACCENT_IDS)[number] | `#${string}`;
+
+export function isCustomAccentColor(value: unknown): value is `#${string}` {
+  return typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
+}
 export const CARD_STYLE_IDS = [
   "default",
   "elevated",
@@ -109,7 +100,7 @@ export const themeModes: Array<{
   { id: "system", label: "System", description: "Follow your device appearance." },
 ];
 
-export const accentPresets: Array<{
+const namedAccentPresets: Array<{
   id: AccentColor;
   label: string;
   /** Flat swatch for the settings picker. */
@@ -130,6 +121,52 @@ export const accentPresets: Array<{
   { id: "fuchsia", label: "Fuchsia", swatch: "#c026d3", swatchTo: "#8b5cf6" },
   { id: "sky", label: "Sky", swatch: "#0284c7", swatchTo: "#22d3ee" },
 ];
+
+function hslToHex(hue: number, saturation: number, lightness: number): `#${string}` {
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const section = hue / 60;
+  const secondary = chroma * (1 - Math.abs((section % 2) - 1));
+  const [red, green, blue] =
+    section < 1 ? [chroma, secondary, 0]
+      : section < 2 ? [secondary, chroma, 0]
+        : section < 3 ? [0, chroma, secondary]
+          : section < 4 ? [0, secondary, chroma]
+            : section < 5 ? [secondary, 0, chroma]
+              : [chroma, 0, secondary];
+  const match = lightness - chroma / 2;
+  return `#${[red, green, blue]
+    .map((channel) => Math.round((channel + match) * 255).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
+const generatedAccentPresets = [
+  { name: "Ruby", hue: 352 },
+  { name: "Tangerine", hue: 24 },
+  { name: "Gold", hue: 46 },
+  { name: "Leaf", hue: 112 },
+  { name: "Jade", hue: 151 },
+  { name: "Aqua", hue: 188 },
+  { name: "Azure", hue: 218 },
+  { name: "Lavender", hue: 281 },
+].flatMap(({ name, hue }) =>
+  Array.from({ length: 11 }, (_, index) => {
+    const id = hslToHex(hue, 0.78, 0.34 + index * 0.04);
+    return {
+      id,
+      label: `${name} ${String(index + 1).padStart(2, "0")}`,
+      swatch: id,
+      swatchTo: hslToHex((hue + 16) % 360, 0.78, 0.34 + index * 0.04),
+    };
+  })
+);
+
+/** 12 familiar named colors plus 88 generated shades make 100 ready presets. */
+export const accentPresets: Array<{
+  id: AccentColor;
+  label: string;
+  swatch: string;
+  swatchTo: string;
+}> = [...namedAccentPresets, ...generatedAccentPresets];
 
 export const cardStyles: Array<{ id: CardStyle; label: string; description: string }> = [
   { id: "default", label: "Default", description: "Clean surface with subtle depth." },

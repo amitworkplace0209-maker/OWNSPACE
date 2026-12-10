@@ -65,6 +65,7 @@ export function AppLockScreen({
   const router = useRouter();
   const [mode, setMode] = React.useState<UnlockMode>("mpin");
   const [pin, setPin] = React.useState("");
+  const [showCode, setShowCode] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [lockedUntil, setLockedUntil] = React.useState<number | null>(null);
   const [checking, setChecking] = React.useState(false);
@@ -118,6 +119,10 @@ export function AppLockScreen({
       return;
     }
 
+    // Keep the biometric path first. A code only needs to appear when the
+    // device declines the fingerprint or the user explicitly chooses backup.
+    setShowCode(true);
+
     // Cancelling the platform prompt is not a failure: the PIN field is ready
     // for the device's native keyboard. The other outcomes need a different next step.
     if (result.reason === "compromised") {
@@ -132,7 +137,8 @@ export function AppLockScreen({
    *
    * The prompt is the platform's own, and the user has seen it a hundred times
    * on this phone — making them tap a button first is a step, not a
-   * convenience. A refusal is not an error: the PIN field is right there.
+   * convenience. A refusal opens the code fallback rather than leaving the
+   * user staring at an inactive fingerprint prompt.
    */
   const triedFingerprint = React.useRef(false);
   React.useEffect(() => {
@@ -184,8 +190,10 @@ export function AppLockScreen({
         </span>
         <h1 className="text-lg font-semibold tracking-tight">Welcome back</h1>
         <p className="text-sm text-muted-foreground">
-          {biometricReady
-            ? "Welcome back to Ownspece. Use your fingerprint or enter your code."
+          {biometricReady && !showCode
+            ? "Welcome back. Unlock securely with this device."
+            : biometricReady
+            ? "Fingerprint unlock is ready; use your code as a backup."
             : mode === "device"
             ? "Enter this device's PIN to continue."
             : "Enter your MPIN to continue."}
@@ -215,7 +223,7 @@ export function AppLockScreen({
         </button>
       ) : null}
 
-      <input
+      {(!biometricReady || showCode) ? <input
         type="password"
         inputMode="numeric"
         autoComplete="off"
@@ -237,7 +245,7 @@ export function AppLockScreen({
           }
         }}
         className="h-12 w-full max-w-xs rounded-lg border border-input bg-background px-3 text-center text-lg tracking-[0.35em] outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-60"
-      />
+      /> : null}
 
       {error ? (
         <p
@@ -266,20 +274,34 @@ export function AppLockScreen({
             Reset my MPIN
           </Button>
         </div>
-      ) : (
+      ) : (!biometricReady || showCode) ? (
         <Button className="w-full max-w-xs" onClick={() => void submit()} disabled={!canSubmit || checking}>
           {checking ? <Loader2 className="animate-spin" /> : null}
           Unlock
         </Button>
-      )}
+      ) : null}
 
       {/* The other ways in. Only shown when they exist — a link to a device PIN
           that was never set up is a dead end. */}
+      {!locked && biometricReady && !showCode ? (
+        <button
+          type="button"
+          onClick={() => {
+            setMode("mpin");
+            setShowCode(true);
+          }}
+          className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+        >
+          Use MPIN instead
+        </button>
+      ) : null}
+
       {!locked && (devicePinReady || mode === "device") ? (
         <button
           type="button"
           onClick={() => {
             setMode(mode === "device" ? "mpin" : "device");
+            setShowCode(true);
             setPin("");
             setError(null);
           }}
@@ -290,6 +312,21 @@ export function AppLockScreen({
         >
           <ShieldCheck aria-hidden="true" className="size-3.5" />
           {mode === "device" ? "Use my MPIN instead" : "Use this device's PIN instead"}
+        </button>
+      ) : null}
+
+      {!locked && biometricReady && showCode ? (
+        <button
+          type="button"
+          onClick={() => {
+            setShowCode(false);
+            setPin("");
+            setError(null);
+            void runFingerprint();
+          }}
+          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+        >
+          <Fingerprint aria-hidden="true" className="size-3.5" /> Use fingerprint
         </button>
       ) : null}
 

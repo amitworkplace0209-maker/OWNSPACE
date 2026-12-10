@@ -170,6 +170,9 @@ const PROBES = {
       where table_schema='public' and table_name='finance_transactions'
         and column_name in ('counterparty','reason','return_expected','return_due_date','returned_amount')) = 5
     and exists (select 1 from pg_constraint where conname='finance_transactions_returned_amount_nonnegative')`,
+  "033_custom_accent_colors.sql": `select 1 from pg_constraint
+    where conname='user_preferences_accent_color_check'
+      and pg_get_constraintdef(oid) like '%#[0-9A-Fa-f]%'`,
   "030_login_mpin.sql": `select 1
                             from information_schema.columns
                            where table_schema='public'

@@ -13,7 +13,6 @@ import {
   Smartphone,
   PlusSquare,
   Trash2,
-  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -34,7 +33,6 @@ import {
   warmShell,
 } from "@/lib/offline/shell-client";
 import { SHELL_ROUTES } from "@/lib/offline/shell-cache";
-import { NotificationSettingsButton } from "@/components/reminders/notification-settings";
 import { cn } from "cn";
 
 /**
@@ -355,16 +353,6 @@ export function PwaSettings({ userId }: { userId: string }) {
       </div>
 
       <Separator />
-
-      {/* --- Notifications ---------------------------------------------------- */}
-      <div className="flex flex-col gap-2">
-        <Row
-          icon={<Zap className="size-4" />}
-          title="Reminder alerts"
-          description="Quiet hours, batching and channels — configured per device, never synced to your account."
-        />
-        <NotificationSettingsButton />
-      </div>
 
       <Separator />
 
