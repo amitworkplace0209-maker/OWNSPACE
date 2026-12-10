@@ -8,9 +8,9 @@ import type { MetadataRoute } from "next";
  * Near-black matches the dark default and reads as intentional on a light
  * install too; the in-app `ThemeChromeSync` then takes over the real colour.
  *
- * `display_override` lets a browser that supports `window-controls-overlay`
- * (desktop Chrome/Edge) float the topbar into the OS title bar, while standalone
- * and browser both remain valid fallbacks.
+ * `display_override` keeps desktop Chrome/Edge in its window-controls overlay
+ * while Android PWAs can use fullscreen to remove browser chrome. Other browsers
+ * fall back to standalone, which still removes the URL bar.
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -22,7 +22,7 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",
-    display_override: ["window-controls-overlay", "standalone", "browser"],
+    display_override: ["window-controls-overlay", "fullscreen", "standalone", "browser"],
     orientation: "any",
     background_color: "#0a0c11",
     theme_color: "#0a0c11",
