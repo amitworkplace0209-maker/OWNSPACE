@@ -7,7 +7,6 @@ import type { GDriveConnection } from "@/types";
 
 const GOOGLE_AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
-const GOOGLE_USERINFO_ENDPOINT = "https://www.googleapis.com/oauth2/v2/userinfo";
 const GOOGLE_DRIVE_FILES_ENDPOINT = "https://www.googleapis.com/drive/v3/files";
 const GOOGLE_DRIVE_ABOUT_ENDPOINT = "https://www.googleapis.com/drive/v3/about";
 
@@ -460,11 +459,21 @@ function getGoogleError(body: Record<string, unknown>, fallback: string): string
 /** Fetch the account email for a freshly-exchanged access token. */
 export async function fetchGDriveEmail(accessToken: string): Promise<string | null> {
   try {
-    const res = await fetch(`${GOOGLE_USERINFO_ENDPOINT}?alt=json&access_token=${encodeURIComponent(accessToken)}`);
-    if (!res.ok) return null;
-    const body = (await res.json()) as { email?: string };
-    return body.email ? body.email.toLowerCase() : null;
-  } catch {
+    const params = new URLSearchParams({ fields: "user(emailAddress)" });
+    const res = await fetch(`${GOOGLE_DRIVE_ABOUT_ENDPOINT}?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      user?: { emailAddress?: string };
+      error?: Record<string, unknown>;
+      error_description?: string;
+    };
+    if (!res.ok) {
+      throw new GoogleApiError(getGoogleError(body, "Google Drive could not identify this account."));
+    }
+    return body.user?.emailAddress?.toLowerCase() ?? null;
+  } catch (error) {
+    if (error instanceof GoogleApiError) throw error;
     return null;
   }
 }
