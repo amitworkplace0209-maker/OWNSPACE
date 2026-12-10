@@ -52,6 +52,16 @@ export type EncryptedPush = {
   senderPublicKey: string;
 };
 
+/** RFC 5869 HKDF-Expand for the single output block used by Web Push. */
+function hkdfExpand(prk: Buffer, info: Buffer, length: number): Buffer {
+  if (length < 1 || length > 32) throw new Error("Unsupported HKDF output length.");
+  return createHmac("sha256", prk)
+    .update(info)
+    .update(Buffer.from([1]))
+    .digest()
+    .subarray(0, length);
+}
+
 /**
  * Encrypts one notification for one subscription.
  *
@@ -70,6 +80,13 @@ export function encryptPushPayload(
   }
 
   const authSecret = base64UrlToBytes(receiverAuthSecret);
+  if (authSecret.length !== 16) {
+    throw new Error("Subscription authentication secret must be 16 bytes.");
+  }
+  const plaintextBytes = Buffer.from(plaintext, "utf8");
+  if (plaintextBytes.length > 3993) {
+    throw new Error("Web Push payload exceeds the 3993-byte service limit.");
+  }
   const salt = randomBytes(16);
 
   // An ephemeral key pair per message. Node's `computeSecret` returns the raw
@@ -93,23 +110,24 @@ export function encryptPushPayload(
     senderPublic,
   ]);
 
-  const ikm = createHmac("sha256", salt)
-    .update(Buffer.concat([prkKey, keyInfo]))
-    .digest();
+  const ikm = hkdfExpand(prkKey, keyInfo, 32);
 
   const cek = hkdf(salt, ikm, `${CONTENT_ENCODING}: aes128gcm\0`, 16);
   const nonce = hkdf(salt, ikm, `${CONTENT_ENCODING}: nonce\0`, 12);
 
-  const body = Buffer.from(plaintext, "utf8");
+  // RFC 8188 requires a 0x02 delimiter on the final record. Without it,
+  // browsers silently discard pushes that the push service already accepted.
+  const body = Buffer.concat([plaintextBytes, Buffer.from([0x02])]);
   const cipher = createCipheriv("aes-128-gcm", Buffer.from(cek), Buffer.from(nonce));
   // Web Push transmits the GCM tag in the clear at the end of the record rather
   // than in a separate header, which is what `authTagLength: 16` expresses.
   const sealed = Buffer.concat([cipher.update(body), cipher.final(), cipher.getAuthTag()]);
 
-  // header = salt(16) || rs(4, record size) || idlen(1) || keyid
+  // aes128gcm header keyid is only the 65-byte application-server public key.
+  // The subscription auth secret is private metadata and must not be sent here.
   const rs = Buffer.alloc(4);
   rs.writeUInt32BE(4096, 0);
-  const keyid = Buffer.concat([senderPublic, Buffer.from(authSecret)]);
+  const keyid = senderPublic;
   const header = Buffer.concat([salt, rs, Buffer.from([keyid.length]), keyid]);
 
   return {
@@ -133,7 +151,7 @@ export function decryptPushPayload(
   const headerLength = 16 + 4 + 1;
   const idLength = body[20];
   const keyidLength = idLength;
-  const senderPublic = body.subarray(headerLength, headerLength + keyidLength - 16);
+  const senderPublic = body.subarray(headerLength, headerLength + keyidLength);
   const sealed = Buffer.from(
     body.subarray(headerLength + keyidLength)
   );
@@ -158,9 +176,7 @@ export function decryptPushPayload(
   ]);
 
   const salt = Buffer.from(body.subarray(0, 16));
-  const ikm = createHmac("sha256", salt)
-    .update(Buffer.concat([prkKey, keyInfo]))
-    .digest();
+  const ikm = hkdfExpand(prkKey, keyInfo, 32);
 
   const cek = hkdf(salt, ikm, `${CONTENT_ENCODING}: aes128gcm\0`, 16);
   const nonce = hkdf(salt, ikm, `${CONTENT_ENCODING}: nonce\0`, 12);
@@ -170,5 +186,9 @@ export function decryptPushPayload(
 
   const decipher = createDecipheriv("aes-128-gcm", Buffer.from(cek), Buffer.from(nonce));
   decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+  const record = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  if (record.length === 0 || record[record.length - 1] !== 0x02) {
+    throw new Error("Invalid final record delimiter.");
+  }
+  return record.subarray(0, record.length - 1).toString("utf8");
 }

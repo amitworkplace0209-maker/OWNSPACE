@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createECDH } from "node:crypto";
+import { createDecipheriv, createECDH, hkdfSync } from "node:crypto";
 import { bytesToBase64Url } from "@/lib/push/vapid";
-import { decryptPushPayload, encryptPushPayload } from "@/lib/push/encrypt";
+import { encryptPushPayload } from "@/lib/push/encrypt";
 
 /**
  * Checks the sender against a receiver written from the spec.
@@ -36,6 +36,60 @@ function receiverKeyPair() {
 
 const AUTH_SECRET = bytesToBase64Url(Buffer.alloc(16, 7));
 
+/** Independent receiver: RFC formulas via Node's built-in HKDF implementation. */
+function decryptWithRfc8291(
+  body: Uint8Array,
+  receiverPrivateKey: Uint8Array,
+  receiverAuthSecret: Uint8Array
+): string {
+  const bytes = Buffer.from(body);
+  const idLength = bytes[20];
+  if (idLength !== 65) throw new Error("Invalid aes128gcm keyid length.");
+
+  const senderPublic = bytes.subarray(21, 21 + idLength);
+  const sealed = bytes.subarray(21 + idLength);
+  const salt = bytes.subarray(0, 16);
+  const ecdh = createECDH("prime256v1");
+  ecdh.setPrivateKey(Buffer.from(receiverPrivateKey));
+  const sharedSecret = ecdh.computeSecret(senderPublic);
+  const keyInfo = Buffer.concat([
+    Buffer.from("WebPush: info\0", "utf8"),
+    ecdh.getPublicKey(),
+    senderPublic,
+  ]);
+  const ikm = Buffer.from(
+    hkdfSync("sha256", sharedSecret, Buffer.from(receiverAuthSecret), keyInfo, 32)
+  );
+  const cek = Buffer.from(
+    hkdfSync(
+      "sha256",
+      ikm,
+      salt,
+      Buffer.from("Content-Encoding: aes128gcm\0", "utf8"),
+      16
+    )
+  );
+  const nonce = Buffer.from(
+    hkdfSync(
+      "sha256",
+      ikm,
+      salt,
+      Buffer.from("Content-Encoding: nonce\0", "utf8"),
+      12
+    )
+  );
+  const decipher = createDecipheriv("aes-128-gcm", cek, nonce);
+  decipher.setAuthTag(sealed.subarray(sealed.length - 16));
+  const record = Buffer.concat([
+    decipher.update(sealed.subarray(0, sealed.length - 16)),
+    decipher.final(),
+  ]);
+  if (record.length === 0 || record[record.length - 1] !== 0x02) {
+    throw new Error("Invalid final record delimiter.");
+  }
+  return record.subarray(0, record.length - 1).toString("utf8");
+}
+
 describe("web push payload encryption", () => {
   it("round-trips a payload through the receiver's half of the spec", () => {
     const receiver = receiverKeyPair();
@@ -46,7 +100,11 @@ describe("web push payload encryption", () => {
     });
 
     const { body } = encryptPushPayload(plaintext, receiver.publicKey, AUTH_SECRET);
-    const decrypted = decryptPushPayload(body, receiver.privateKey, Buffer.from(AUTH_SECRET, "base64url").subarray(0, 16));
+    const decrypted = decryptWithRfc8291(
+      body,
+      receiver.privateKey,
+      Buffer.from(AUTH_SECRET, "base64url")
+    );
 
     expect(decrypted).toBe(plaintext);
     expect(JSON.parse(decrypted)).toMatchObject({ title: "Standup", tag: "reminder-abc" });
@@ -57,9 +115,9 @@ describe("web push payload encryption", () => {
     const authSecret = Buffer.alloc(16, 3);
     const authB64 = bytesToBase64Url(authSecret);
 
-    for (const plaintext of ["", "Réunion à 9h — 引越 💡", "x".repeat(4000)]) {
+    for (const plaintext of ["", "Réunion à 9h — 引越 💡", "x".repeat(3900)]) {
       const { body } = encryptPushPayload(plaintext, receiver.publicKey, authB64);
-      expect(decryptPushPayload(body, receiver.privateKey, authSecret)).toBe(plaintext);
+      expect(decryptWithRfc8291(body, receiver.privateKey, authSecret)).toBe(plaintext);
     }
   });
 
@@ -68,9 +126,11 @@ describe("web push payload encryption", () => {
 
     const { body } = encryptPushPayload("hi", receiver.publicKey, AUTH_SECRET);
 
-    // salt(16) + rs(4) + idlen(1) + keyid(65 public + 16 auth) = 102 bytes.
-    expect(body[20]).toBe(81);
+    // aes128gcm header: salt(16) + rs(4) + idlen(1) + keyid(65) = 86 bytes.
+    expect(body[20]).toBe(65);
     expect(body[21]).toBe(0x04);
+    // Two message bytes, the final 0x02 delimiter, and the GCM tag follow the header.
+    expect(body.length).toBe(86 + 2 + 1 + 16);
 
     // Record size, big-endian at offset 16.
     const rs = (body[16] << 24) | (body[17] << 16) | (body[18] << 8) | body[19];
@@ -107,7 +167,14 @@ describe("web push payload encryption", () => {
     const { body } = encryptPushPayload("private", receiver.publicKey, AUTH_SECRET);
 
     expect(() =>
-      decryptPushPayload(body, stranger.privateKey, Buffer.alloc(16, 7))
+      decryptWithRfc8291(body, stranger.privateKey, Buffer.alloc(16, 7))
     ).toThrow();
+  });
+
+  it("rejects payloads too large for a Web Push service", () => {
+    const receiver = receiverKeyPair();
+    expect(() => encryptPushPayload("x".repeat(3994), receiver.publicKey, AUTH_SECRET)).toThrow(
+      /3993-byte/
+    );
   });
 });
