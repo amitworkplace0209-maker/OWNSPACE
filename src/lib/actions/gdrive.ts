@@ -92,7 +92,10 @@ export async function startGDriveAuthAction(
     };
   }
 
-  const state = `${randomUUID()}.${randomBytes(12).toString("hex")}.${expectedEmail}`;
+  // Encode the email as base64url so dots in addresses (for example,
+  // first.last@gmail.com) cannot be mistaken for state-field separators.
+  const encodedExpectedEmail = Buffer.from(expectedEmail, "utf8").toString("base64url");
+  const state = `${randomUUID()}.${randomBytes(12).toString("hex")}.${encodedExpectedEmail}`;
   const cookieStore = await cookies();
   cookieStore.set(OAUTH_STATE_COOKIE, state, {
     httpOnly: true,

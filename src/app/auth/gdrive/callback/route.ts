@@ -14,7 +14,7 @@ const OAUTH_STATE_COOKIE = "gdrive_oauth_state";
  * Google OAuth callback for the G Drive page.
  *
  * The state carries the address the user said they were connecting, carried as
- * `<nonce>.<random>.<expectedEmail>`. After the exchange, the account Google
+ * `<nonce>.<random>.<base64url(expectedEmail)>`. After the exchange, the account Google
  * actually authenticated is compared against it — typing an email alone cannot
  * grant access to someone else's Drive, so a mismatch is refused rather than
  * quietly connecting whichever account happened to be signed in.
@@ -50,7 +50,18 @@ export async function GET(request: NextRequest) {
     return redirectTo(new URLSearchParams({ error: "no_code" }));
   }
 
-  const expectedEmail = expectedState.split(".")[2] ?? "";
+  const encodedExpectedEmail = expectedState.split(".")[2] ?? "";
+  let expectedEmail = "";
+  try {
+    expectedEmail = Buffer.from(encodedExpectedEmail, "base64url").toString("utf8").toLowerCase();
+  } catch {
+    cookieStore.delete(OAUTH_STATE_COOKIE);
+    return redirectTo(new URLSearchParams({ error: "state_mismatch" }));
+  }
+  if (!expectedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(expectedEmail)) {
+    cookieStore.delete(OAUTH_STATE_COOKIE);
+    return redirectTo(new URLSearchParams({ error: "state_mismatch" }));
+  }
 
   try {
     const user = await getUser();
@@ -72,7 +83,7 @@ export async function GET(request: NextRequest) {
     // The user asked for one address and Google authenticated another. Storing
     // it anyway would be the worst outcome: it would look correct and expose
     // the wrong Drive.
-    if (expectedEmail && accountEmail !== expectedEmail.toLowerCase()) {
+    if (accountEmail !== expectedEmail) {
       cookieStore.delete(OAUTH_STATE_COOKIE);
       const url = new URL("/gdrive", origin);
       url.searchParams.set("error", "email_mismatch");
