@@ -28,6 +28,7 @@ export default async function GDrivePage({
     connected?: string;
     account?: string;
     error?: string;
+    detail?: string;
     expected?: string;
     actual?: string;
   }>;
@@ -61,7 +62,12 @@ export default async function GDrivePage({
     } else {
       notice = {
         kind: "error",
-        message: ERROR_MESSAGES[params.error] ?? "Google Drive sign-in failed.",
+        message: [
+          ERROR_MESSAGES[params.error] ?? "Google Drive sign-in failed.",
+          params.detail?.replace(/[\r\n\u0000-\u001f]/g, " ").slice(0, 200),
+        ]
+          .filter(Boolean)
+          .join(" "),
       };
     }
   }

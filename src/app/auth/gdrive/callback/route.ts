@@ -53,7 +53,12 @@ export async function GET(request: NextRequest) {
   const encodedExpectedEmail = expectedState.split(".")[2] ?? "";
   let expectedEmail = "";
   try {
-    expectedEmail = Buffer.from(encodedExpectedEmail, "base64url").toString("utf8").toLowerCase();
+    // Accept the previous raw-email state during rolling deployments and
+    // recover if a consent tab was opened before the latest release.
+    expectedEmail = (encodedExpectedEmail.includes("@")
+      ? encodedExpectedEmail
+      : Buffer.from(encodedExpectedEmail, "base64url").toString("utf8")
+    ).toLowerCase();
   } catch {
     cookieStore.delete(OAUTH_STATE_COOKIE);
     return redirectTo(new URLSearchParams({ error: "state_mismatch" }));
@@ -132,7 +137,12 @@ export async function GET(request: NextRequest) {
       if (error.code === "23505") {
         return redirectTo(new URLSearchParams({ connected: "1", account: accountEmail }));
       }
-      return redirectTo(new URLSearchParams({ error: "store_failed" }));
+      return redirectTo(
+        new URLSearchParams({
+          error: "store_failed",
+          detail: `${error.code ?? "database_error"}: ${error.message}`.slice(0, 200),
+        })
+      );
     }
 
     const url = new URL("/gdrive", origin);
