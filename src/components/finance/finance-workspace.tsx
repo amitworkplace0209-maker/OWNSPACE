@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  CloudOff,
   Landmark,
   LineChart,
   PiggyBank,
@@ -90,6 +91,8 @@ import {
 import { formatCurrency, formatNumber, formatPercent, formatSignedCurrency } from "@/lib/format";
 import { paymentMethodLabels } from "@/config/finance";
 import { cn } from "cn";
+import { useOfflineRows } from "@/hooks/use-offline-rows";
+import type { CachedRow } from "@/lib/offline/row-cache";
 import { FinanceExportButtons, FinanceWorkspaceExportButton } from "@/components/finance/finance-xlsx";
 import {
   PAYMENT_METHODS,
@@ -107,12 +110,22 @@ const CURRENCY = "INR";
 type Tab = "overview" | "ledger" | "budgets" | "bills" | "recurring" | "investments";
 
 type TransactionRow = LedgerEntry & {
+  updated_at?: string | null;
+  pending?: boolean;
+  project_id?: string | null;
   reference?: string | null;
   source?: string | null;
   occurred_at?: string | null;
   notes?: string | null;
   node_id?: string | null;
 };
+
+function isFinanceTransactionRow(row: unknown): row is TransactionRow & CachedRow {
+  if (!row || typeof row !== "object") return false;
+  const value = row as Partial<TransactionRow>;
+  return typeof value.id === "string" && (value.type === "income" || value.type === "expense") &&
+    typeof value.amount === "number" && typeof value.transaction_date === "string";
+}
 
 /**
  * Finance.
@@ -123,8 +136,8 @@ type TransactionRow = LedgerEntry & {
  * spending displayed as rounded dollars.
  */
 export function FinanceWorkspace({
-  transactions,
-  allTransactions = transactions,
+  transactions: serverTransactions,
+  allTransactions: serverAllTransactions = serverTransactions,
   categories,
   projects,
   budgets,
@@ -133,11 +146,13 @@ export function FinanceWorkspace({
   holdings,
   month,
   projectId,
+  userId,
   readOnly = false,
   preselectedCategoryId,
 }: {
   transactions: TransactionRow[];
   allTransactions?: TransactionRow[];
+  userId?: string | null;
   categories: FinanceCategory[];
   projects: Project[];
   budgets: FinanceBudget[];
@@ -173,6 +188,14 @@ export function FinanceWorkspace({
   // Seeded from the server so the first client render matches the server's
   // markup — deriving "this month" locally would flip the heading mid-hydration.
   const [activeMonth, setActiveMonth] = React.useState(month);
+  const offlineTransactions = useOfflineRows({
+    userId: userId ?? null,
+    entity: "finance_transactions",
+    rows: serverAllTransactions,
+    validateRow: isFinanceTransactionRow,
+  });
+  const allTransactions = offlineTransactions.rows as TransactionRow[];
+  const transactions = allTransactions.filter((entry) => entry.transaction_date.slice(0, 7) === activeMonth);
   const today = React.useMemo(() => new Date(), []);
 
   // View preference survives navigation; read through a rAF rather than
@@ -219,7 +242,7 @@ export function FinanceWorkspace({
 
   const summary = React.useMemo(() => summarizeMonth(transactions), [transactions]);
   const ledger = React.useMemo(() => buildLedger(transactions), [transactions]);
-  const trend = React.useMemo(() => monthlyTrend(transactions, 6), [transactions]);
+  const trend = React.useMemo(() => monthlyTrend(allTransactions, 6), [allTransactions]);
   const expenseSlices = React.useMemo(
     () => groupByCategory(transactions, "expense"),
     [transactions]
@@ -293,6 +316,12 @@ export function FinanceWorkspace({
   function runBulk() {
     const ids = [...effectiveSelected];
     if (ids.length === 0) return;
+    if (!navigator.onLine) {
+      void Promise.all(ids.map((id) => offlineTransactions.apply({ op: "delete", rowId: id })));
+      toast.success(`${ids.length} transaction${ids.length === 1 ? "" : "s"} removed on this device. They will sync when online.`);
+      setSelected(new Set());
+      return;
+    }
     startTransition(async () => {
       const result = await bulkDeleteTransactionsAction(ids);
       if (result.error) {
@@ -415,6 +444,7 @@ export function FinanceWorkspace({
           <h2 className="ml-1 text-lg font-semibold tracking-tight">
             {monthLabel(activeMonth)}
           </h2>
+          {offlineTransactions.queuedCount > 0 ? <Badge variant="secondary" className="gap-1 text-warning"><CloudOff className="size-3.5"/>{offlineTransactions.queuedCount} waiting to sync</Badge> : null}
           {activeMonth !== monthKey(today) ? (
             <Button variant="ghost" size="sm" onClick={() => setActiveMonth(monthKey(today))}>
               This month
@@ -732,6 +762,10 @@ export function FinanceWorkspace({
         projects={projects}
         defaultDate={`${activeMonth}-01`}
         preselectedCategoryId={preselectedCategoryId}
+        onOfflineSave={async (row, operation) => {
+          await offlineTransactions.apply({ op: operation, rowId: row.id, patch: row as unknown as Record<string, unknown> });
+          toast.success(operation === "create" ? "Transaction saved on this device. It will sync when online." : "Transaction change saved on this device. It will sync when online.");
+        }}
       />
 
       <BudgetFormDialog
@@ -782,6 +816,11 @@ export function FinanceWorkspace({
         onConfirm={async () => {
           if (!deleting) return;
           setDeleting(null);
+          if (!navigator.onLine) {
+            await offlineTransactions.apply({ op: "delete", rowId: deleting.id });
+            toast.success("Transaction removed on this device. It will sync when online.");
+            return;
+          }
           const result = await bulkDeleteTransactionsAction([deleting.id]);
           if (result.error) toast.error(result.error);
           else {
@@ -2098,6 +2137,7 @@ function TransactionFormDialog({
   projects,
   defaultDate,
   preselectedCategoryId,
+  onOfflineSave,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -2106,6 +2146,7 @@ function TransactionFormDialog({
   projects: Project[];
   defaultDate: string;
   preselectedCategoryId?: string;
+  onOfflineSave?: (row: TransactionRow, operation: "create" | "update") => Promise<void>;
 }) {
   const router = useRouter();
   const action = transaction
@@ -2143,7 +2184,36 @@ function TransactionFormDialog({
           <DialogDescription>Amounts are recorded in Indian Rupees.</DialogDescription>
         </DialogHeader>
 
-        <form action={formAction} className="flex flex-col gap-4">
+        <form action={formAction} onSubmit={(event) => {
+          if (navigator.onLine || !onOfflineSave) return;
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const category = categories.find((entry) => entry.id === String(form.get("category_id") ?? "")) ?? null;
+          const project = projects.find((entry) => entry.id === String(form.get("project_id") ?? "")) ?? null;
+          const row: TransactionRow = {
+            id: transaction?.id ?? crypto.randomUUID(),
+            type: String(form.get("type")) as "income" | "expense",
+            amount: Number(form.get("amount")),
+            transaction_date: String(form.get("transaction_date")),
+            category_id: category?.id ?? null,
+            category: category ? { id: category.id, name: category.name, color: category.color } : null,
+            project: project ? { id: project.id, name: project.name } : null,
+            project_id: project?.id ?? null,
+            description: String(form.get("description") ?? "") || null,
+            payment_method: (String(form.get("payment_method") ?? "") || null) as TransactionRow["payment_method"],
+            reference: String(form.get("reference") ?? "") || null,
+            tags: String(form.get("tags") ?? "").split(",").map((tag) => tag.trim()).filter(Boolean),
+            notes: String(form.get("notes") ?? "") || null,
+            counterparty: String(form.get("counterparty") ?? "") || null,
+            reason: String(form.get("reason") ?? "") || null,
+            return_expected: form.get("return_expected") === "on",
+            return_due_date: String(form.get("return_due_date") ?? "") || null,
+            returned_amount: Number(form.get("returned_amount") ?? 0),
+            updated_at: new Date().toISOString(),
+            pending: true,
+          };
+          void onOfflineSave(row, transaction ? "update" : "create").then(() => onOpenChange(false));
+        }} className="flex flex-col gap-4">
           <input type="hidden" name="type" value={type} />
 
           {(!fixedCategory || categoryCanChangeFlow) ? <div className="flex gap-1.5">

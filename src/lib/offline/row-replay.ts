@@ -17,6 +17,7 @@
  */
 
 import { setNoteFlagsAction, deleteNoteAction } from "@/lib/actions/notes";
+import { replayFinanceTransactionAction } from "@/lib/actions/finance";
 import type { CachedRow, QueuedRowOp, RowOp } from "@/lib/offline/row-cache";
 
 /** What a replay returns. An `error` is a rejection, not a failure to reach. */
@@ -94,6 +95,14 @@ export type EntityReplay = {
  * over a fresh one.
  */
 const REPLAYS: Record<string, EntityReplay> = {
+  finance_transactions: {
+    supportsOffline: ["create", "update", "delete"],
+    replay: {
+      create: (op) => replayFinanceTransactionAction({ op: "create", rowId: op.rowId, patch: op.patch }),
+      update: (op) => replayFinanceTransactionAction({ op: "update", rowId: op.rowId, patch: op.patch }),
+      delete: (op) => replayFinanceTransactionAction({ op: "delete", rowId: op.rowId, patch: {} }),
+    },
+  },
   notes: {
     supportsOffline: ["update", "delete"],
     replay: {

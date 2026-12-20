@@ -309,6 +309,56 @@ export async function deleteFinanceTransactionAction(transactionId: string): Pro
   revalidateFinancePaths();
   return {};
 }
+
+/** Replays a validated finance ledger write queued while the device was offline. */
+export async function replayFinanceTransactionAction(input: {
+  op: "create" | "update" | "delete";
+  rowId: string;
+  patch: Record<string, unknown>;
+}): Promise<{ error?: string }> {
+  const user = await getUserOrRedirect();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.rowId)) {
+    return { error: "This offline transaction has an invalid ID." };
+  }
+  const supabase = await createClient();
+  if (input.op === "delete") {
+    const { error } = await supabase.from("finance_transactions").delete().eq("user_id", user.id).eq("id", input.rowId);
+    if (error) return { error: friendlyError(error, "Could not sync the deleted transaction.") };
+    revalidateFinancePaths();
+    return {};
+  }
+
+  const patch = input.patch;
+  const parsed = financeTransactionSchema.safeParse({
+    ...patch,
+    category_id: patch.category_id ?? "",
+    project_id: patch.project_id ?? "",
+    description: patch.description ?? "",
+    payment_method: patch.payment_method ?? "",
+    reference: patch.reference ?? "",
+    notes: patch.notes ?? "",
+    counterparty: patch.counterparty ?? "",
+    reason: patch.reason ?? "",
+    return_due_date: patch.return_due_date ?? "",
+    tags: Array.isArray(patch.tags) ? patch.tags.join(", ") : patch.tags ?? "",
+    return_expected: patch.return_expected === true,
+  });
+  if (!parsed.success) return { error: "An offline transaction needs review before it can sync." };
+
+  if (input.op === "create") {
+    const { error } = await supabase.from("finance_transactions").insert({ id: input.rowId, user_id: user.id, ...parsed.data });
+    if (error?.code === "23505") {
+      // A retry after a lost response is idempotent: update only this user's ID.
+      const { error: updateError } = await supabase.from("finance_transactions").update(parsed.data).eq("user_id", user.id).eq("id", input.rowId);
+      if (updateError) return { error: friendlyError(updateError, "Could not finish syncing the transaction.") };
+    } else if (error) return { error: friendlyError(error, "Could not sync the transaction.") };
+  } else {
+    const { error } = await supabase.from("finance_transactions").update(parsed.data).eq("user_id", user.id).eq("id", input.rowId);
+    if (error) return { error: friendlyError(error, "Could not sync the updated transaction.") };
+  }
+  revalidateFinancePaths();
+  return {};
+}
 // ---------------------------------------------------------------------------
 // Migration 020 budgets, bills, recurring, holdings
 // ---------------------------------------------------------------------------

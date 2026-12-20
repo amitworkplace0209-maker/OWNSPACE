@@ -72,6 +72,7 @@ export function useOfflineRows<T extends CachedRow>({
   const router = useRouter();
   const online = useOnlineStatus();
   const [overrides, setOverrides] = React.useState<Record<string, T>>({});
+  const [deletedRows, setDeletedRows] = React.useState<Set<string>>(new Set());
   const [queuedCount, setQueuedCount] = React.useState(0);
   const [offlineReady, setOfflineReady] = React.useState(false);
   const [manualSync, setManualSync] = React.useState(0);
@@ -92,8 +93,6 @@ export function useOfflineRows<T extends CachedRow>({
   // Persist every fresh payload so a cold or offline start has real content.
   React.useEffect(() => {
     if (!enabled || !userId) return;
-    if (rows.length === 0) return;
-
     // One frame out, so a navigation that re-renders the same payload does not
     // write the same snapshot twice.
     const id = window.requestAnimationFrame(() => {
@@ -106,12 +105,41 @@ export function useOfflineRows<T extends CachedRow>({
     return () => window.cancelAnimationFrame(id);
   }, [enabled, userId, entity, rows, validateRow]);
 
+  // A warm PWA can be opened again without a network. Rehydrate the last
+  // validated IndexedDB copy and its queued edits so the ledger remains usable
+  // even before the server payload is available.
+  React.useEffect(() => {
+    if (!enabled || !userId || online) return;
+    let cancelled = false;
+    void readRowCache(userId, entity, validateRow).then((snapshot) => {
+      if (cancelled || !snapshot) return;
+      setOverrides(Object.fromEntries(snapshot.rows.map((row) => [row.id, row])) as Record<string, T>);
+      const cachedIds = new Set(snapshot.rows.map((row) => row.id));
+      setDeletedRows(new Set(rows.filter((row) => !cachedIds.has(row.id)).map((row) => row.id)));
+      setQueuedCount(snapshot.queue.length);
+      setOfflineReady(true);
+    });
+    return () => { cancelled = true; };
+  }, [enabled, entity, online, rows, userId, validateRow]);
+
   const apply = React.useCallback<OfflineRows<T>["apply"]>(
     async ({ op, rowId, patch }) => {
       const fields = patch ?? {};
 
+      if (op === "delete") {
+        setDeletedRows((current) => new Set(current).add(rowId));
+      } else {
+        setDeletedRows((current) => {
+          if (!current.has(rowId)) return current;
+          const next = new Set(current);
+          next.delete(rowId);
+          return next;
+        });
+      }
+
       // Paint first. Whatever happens to the network, the user sees their edit.
       setOverrides((current) => {
+        if (op === "delete") return current;
         const baseline =
           current[rowId] ?? rows.find((row) => row.id === rowId);
         const next = baseline
@@ -152,6 +180,12 @@ export function useOfflineRows<T extends CachedRow>({
         setOverrides((current) => {
           const next = { ...current };
           delete next[rowId];
+          return next;
+        });
+        if (op === "delete") setDeletedRows((current) => {
+          if (!current.has(rowId)) return current;
+          const next = new Set(current);
+          next.delete(rowId);
           return next;
         });
         setQueuedCount((count) => Math.max(0, count - 1));
@@ -223,10 +257,11 @@ export function useOfflineRows<T extends CachedRow>({
     return () => navigator.serviceWorker?.removeEventListener("message", onMessage);
   }, [enabled, syncNow]);
 
-  const liveRows = React.useMemo(
-    () => rows.map((row) => overrides[row.id] ?? row),
-    [overrides, rows]
-  );
+  const liveRows = React.useMemo(() => {
+    const existing = rows.filter((row) => !deletedRows.has(row.id)).map((row) => overrides[row.id] ?? row);
+    const newRows = Object.values(overrides).filter((row) => !deletedRows.has(row.id) && !rows.some((serverRow) => serverRow.id === row.id));
+    return [...existing, ...newRows];
+  }, [deletedRows, overrides, rows]);
 
   return { rows: liveRows, queuedCount, apply, syncNow, offlineReady };
 }

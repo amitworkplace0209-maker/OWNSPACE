@@ -15,7 +15,7 @@ export default async function FinancePage({
 }: {
   searchParams: Promise<{ month?: string; project?: string; view?: string; category?: string }>;
 }) {
-  await requireUser();
+  const user = await requireUser();
   const params = await searchParams;
 
   // Whitelisted to YYYY-MM so a hand-edited query string cannot ask the DAL
@@ -65,6 +65,7 @@ export default async function FinancePage({
         <FinanceWorkspace
           transactions={dashboard.transactions}
           allTransactions={dashboard.allTime}
+          userId={user.id}
           categories={dashboard.categories}
           projects={await getActiveProjects()}
           budgets={dashboard.budgets}
