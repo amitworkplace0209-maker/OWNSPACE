@@ -90,7 +90,7 @@ import {
 import { formatCurrency, formatNumber, formatPercent, formatSignedCurrency } from "@/lib/format";
 import { paymentMethodLabels } from "@/config/finance";
 import { cn } from "cn";
-import { FinanceWorkspaceExportButton } from "@/components/finance/finance-xlsx";
+import { FinanceExportButtons, FinanceWorkspaceExportButton } from "@/components/finance/finance-xlsx";
 import {
   PAYMENT_METHODS,
   RECURRENCE_RULES,
@@ -124,6 +124,7 @@ type TransactionRow = LedgerEntry & {
  */
 export function FinanceWorkspace({
   transactions,
+  allTransactions = transactions,
   categories,
   projects,
   budgets,
@@ -136,6 +137,7 @@ export function FinanceWorkspace({
   preselectedCategoryId,
 }: {
   transactions: TransactionRow[];
+  allTransactions?: TransactionRow[];
   categories: FinanceCategory[];
   projects: Project[];
   budgets: FinanceBudget[];
@@ -265,6 +267,16 @@ export function FinanceWorkspace({
       return haystack.includes(needle);
     });
   }, [transactions, query, typeFilter, categoryFilter]);
+
+  const filteredAllTransactions = React.useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return allTransactions.filter((transaction) => {
+      if (typeFilter && transaction.type !== typeFilter) return false;
+      if (categoryFilter && transaction.category?.id !== categoryFilter) return false;
+      if (!needle) return true;
+      return [transaction.description ?? "", transaction.reference ?? "", transaction.category?.name ?? "", transaction.project?.name ?? ""].join(" ").toLowerCase().includes(needle);
+    });
+  }, [allTransactions, query, typeFilter, categoryFilter]);
 
   // Derived, not pruned: anything off screen is simply absent from the set.
   const effectiveSelected = React.useMemo(() => {
@@ -427,7 +439,7 @@ export function FinanceWorkspace({
         ) : null}
       </div>
 
-      <div className="flex justify-end"><FinanceWorkspaceExportButton month={activeMonth} transactions={transactions} categories={categories} budgets={budgets} bills={bills} recurring={recurring} holdings={holdings} /></div>
+      <div className="flex justify-end"><FinanceWorkspaceExportButton month={activeMonth} transactions={allTransactions} categories={categories} budgets={budgets} bills={bills} recurring={recurring} holdings={holdings} /></div>
 
       <nav role="tablist" aria-label="Finance sections" className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-0.5 rounded-xl border bg-card p-1">
@@ -476,6 +488,9 @@ export function FinanceWorkspace({
 
       {tab === "ledger" ? (
         <>
+          <div className="flex justify-end">
+            <FinanceExportButtons entries={filteredAllTransactions} month={activeMonth} label="Transactions" />
+          </div>
           <WorkspaceToolbar
             filters={[
               {

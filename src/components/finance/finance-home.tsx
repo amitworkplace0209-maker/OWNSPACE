@@ -3,9 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BellRing, ChevronLeft, ChevronRight, NotebookPen, Plus } from "lucide-react";
+import { BellRing, ChevronLeft, ChevronRight, Eye, EyeOff, NotebookPen, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CategoryBoard } from "@/components/finance/category-board";
 import { CategoryFormDialog } from "@/components/finance/category-dialogs";
@@ -30,6 +30,7 @@ export function FinanceHome({
   const [creating, setCreating] = React.useState(false);
   const [quickAction, setQuickAction] = React.useState<"notes" | "reminder" | null>(null);
   const [categoryId, setCategoryId] = React.useState("");
+  const [showAmounts, setShowAmounts] = React.useState(false);
 
   function continueToCategory() {
     if (!categoryId || !quickAction) return;
@@ -39,8 +40,9 @@ export function FinanceHome({
 
   return (
     <div className="flex flex-col gap-5">
-      <Card className="overflow-hidden border-primary/15 bg-gradient-to-br from-primary/[0.07] via-card to-card shadow-sm">
-        <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+      <Card className="relative overflow-hidden border-primary/15 bg-gradient-to-br from-primary/[0.07] via-card to-card shadow-sm">
+        <span aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 size-40 rounded-full bg-sky-500/10 blur-3xl motion-safe:animate-pulse" />
+        <CardContent className="relative flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium tracking-wide text-primary uppercase">Category accounts</p>
             <h2 className="mt-1 text-lg font-semibold tracking-tight">Your money, organized by category</h2>
@@ -53,6 +55,9 @@ export function FinanceHome({
               <Button variant="ghost" size="icon-sm" aria-label="Next month" onClick={() => router.push(`/finance?month=${shiftMonth(month, 1)}`)}><ChevronRight /></Button>
             </div>
             <FinanceExportButtons entries={categories} month={month} />
+            <Button variant="outline" size="sm" onClick={() => setShowAmounts((shown) => !shown)} aria-pressed={showAmounts}>
+              {showAmounts ? <EyeOff /> : <Eye />}{showAmounts ? "Hide amounts" : "Show amounts"}
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -67,7 +72,7 @@ export function FinanceHome({
       </div>
 
       {entries.length ? (
-        <CategoryBoard entries={entries} month={month} showFigures readOnly={readOnly} onCreate={() => setCreating(true)} />
+        <CategoryBoard entries={entries} month={month} showFigures={showAmounts} readOnly={readOnly} onCreate={() => setCreating(true)} />
       ) : (
         <Card className="border-dashed bg-muted/10">
           <CardContent className="flex flex-col items-center gap-3 py-12 text-center">

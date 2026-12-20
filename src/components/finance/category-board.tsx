@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChevronRight, Plus, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -197,6 +198,7 @@ function CategoryTile({
   onEdit: () => void;
   onBalance: () => void;
 }) {
+  const router = useRouter();
   const Icon = (entry.icon && CATEGORY_ICONS[entry.icon]) || FALLBACK_CATEGORY_ICON;
   const isAccount = entry.kind === "cash_bank" || entry.type === "account";
 
@@ -213,8 +215,20 @@ function CategoryTile({
 
   return (
     <Card
+      role="link"
+      tabIndex={0}
+      aria-label={`Open ${entry.name} finance dashboard`}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest("a, button, input")) return;
+        router.push(`/finance/category/${entry.id}?month=${entry.activeMonth}`);
+      }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
+        router.push(`/finance/category/${entry.id}?month=${entry.activeMonth}`);
+      }}
       className={cn(
-        "group relative overflow-hidden border-border/70 bg-gradient-to-br from-card via-card to-primary/[0.025] transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/[0.06]",
+        "group relative cursor-pointer overflow-hidden border-border/70 bg-gradient-to-br from-card via-card to-primary/[0.025] transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active && "ring-primary/50 border-primary ring-2"
       )}
     >

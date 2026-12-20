@@ -1,7 +1,9 @@
 "use client";
 
-import { Download } from "lucide-react";
+import * as React from "react";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildMonthStatement, buildYearSummary, monthLabel, type LedgerEntry } from "@/lib/finance-logic";
 import type { FinanceBill, FinanceBudget, FinanceCategory, FinanceHolding, FinanceRecurring } from "@/types";
 
@@ -24,7 +26,7 @@ function sheetXml(rows: Sheet["rows"]): string {
   const body=rows.map((row,ri)=>'<row r="'+(ri+1)+'">'+row.map((value,ci)=>{
     if(value===null||value===undefined||value==="")return "";
     const cell=columnName(ci)+(ri+1);
-    if(typeof value==="number"&&Number.isFinite(value))return '<c r="'+cell+'"><v>'+value+'</v></c>';
+    if(typeof value==="number"&&Number.isFinite(value))return '<c r="'+cell+'"'+(ci===5&&ri>0?' s="'+(value>=0?1:2)+'"':'')+'><v>'+value+'</v></c>';
     return '<c r="'+cell+'" t="inlineStr"><is><t xml:space="preserve">'+xml(String(value))+'</t></is></c>';
   }).join("")+'</row>').join("");
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+body+"</sheetData></worksheet>";
@@ -66,43 +68,62 @@ function downloadWorkbook(filename:string,sheets:Sheet[]):void {
     {name:"_rels/.rels",data:'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
     {name:"xl/workbook.xml",data:'<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+names+'</sheets></workbook>'},
     {name:"xl/_rels/workbook.xml.rels",data:'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+relations+'<Relationship Id="rId'+(count+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
-    {name:"xl/styles.xml",data:'<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf xfId="0"/></cellXfs></styleSheet>'},
+    {name:"xl/styles.xml",data:'<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><name val="Calibri"/><color rgb="FF008A55"/></font><font><sz val="11"/><name val="Calibri"/><color rgb="FFD32F45"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf xfId="0"/><xf xfId="0" fontId="1"/><xf xfId="0" fontId="2"/></cellXfs></styleSheet>'},
     ...sheets.map((sheet,i)=>({name:"xl/worksheets/sheet"+(i+1)+".xml",data:sheetXml(sheet.rows)}))
   ];
   const blob=new Blob([zip(files).buffer as ArrayBuffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
 }
 function rowsFor(entries:ExportEntry[]):Array<Array<string|number|null>> {
-  return [["Date","Time","Type","Category","Description","Amount (INR)","Paid to / received from","Reason","Return expected","Return due date","Amount returned (INR)","Payment method","Reference","Notes"],
-    ...entries.map(e=>[e.transaction_date,e.occurred_at??"",e.type,e.category?.name??"Uncategorized",e.description??"",Number(e.amount),e.counterparty??"",e.reason??"",e.return_expected?"Yes":"No",e.return_due_date??"",Number(e.returned_amount)||0,e.payment_method??"",e.reference??"",e.notes??""])];
+  return [["Date","Time","Type","Category","Description","Amount (+/− INR)","Paid to / received from","Reason","Return expected","Return due date","Amount returned (INR)","Payment method","Reference","Notes"],
+    ...entries.map(e=>[e.transaction_date,e.occurred_at??"",e.type,e.category?.name??"Uncategorized",e.description??"",(e.type==="income"?1:-1)*Number(e.amount),e.counterparty??"",e.reason??"",e.return_expected?"Yes":"No",e.return_due_date??"",Number(e.returned_amount)||0,e.payment_method??"",e.reference??"",e.notes??""])];
 }
 function safeFilename(value:string):string{return value.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"finance";}
-export function FinanceExportButtons({entries,month,label="Finance",openingBalance=0}:{
-  entries:LedgerEntry[];month:string;label?:string;openingBalance?:number;
-}) {
-  const exportMonth=()=>{
-    const monthEntries=entries.filter(e=>e.transaction_date.slice(0,7)===month) as ExportEntry[];
-    const summary=buildMonthStatement(entries,month,openingBalance);
-    downloadWorkbook(safeFilename(label)+"-"+month+".xlsx",[
-      {name:"Monthly Summary",rows:[[label+" · "+monthLabel(month)],["Income",summary.income],["Expenses",summary.expense],["Net",summary.net],["Opening balance",summary.openingBalance],["Closing balance",summary.closingBalance],["Transactions",summary.transactionCount]]},
-      {name:"Transactions",rows:rowsFor(monthEntries)}
-    ]);
-  };
-  const exportYear=()=>{
-    const year=month.slice(0,4),annual=buildYearSummary(entries,year,openingBalance);
-    const yearEntries=entries.filter(e=>e.transaction_date.slice(0,4)===year) as ExportEntry[];
-    downloadWorkbook(safeFilename(label)+"-"+year+".xlsx",[
-      {name:"Year Summary",rows:[[label+" · "+year],["Income",annual.income],["Expenses",annual.expense],["Net",annual.net],["Opening balance",annual.openingBalance],["Closing balance",annual.closingBalance],["Transactions",annual.transactionCount],[],["Month","Income","Expenses","Net","Transactions"],...annual.months.map(m=>[m.label,m.income,m.expense,m.net,m.transactionCount])]},
-      {name:"Transactions",rows:rowsFor(yearEntries)}
-    ]);
-  };
-  return <div className="flex flex-wrap items-center gap-1.5">
-    <Button type="button" variant="outline" size="sm" onClick={exportMonth}><Download className="size-4" />Month .xlsx</Button>
-    <Button type="button" variant="outline" size="sm" onClick={exportYear}><Download className="size-4" />Year .xlsx</Button>
-  </div>;
+function downloadText(filename:string,content:string,mime:string):void {
+  const url=URL.createObjectURL(new Blob([content],{type:mime}));
+  const anchor=document.createElement("a");anchor.href=url;anchor.download=filename;anchor.click();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function csvCell(value:string|number|null):string {
+  const text=value===null?"":String(value);
+  return /[",\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;
+}
+type ExportFormat="xlsx"|"csv"|"txt";
 
-
+export function FinanceExportButtons({entries,month,label="Finance",openingBalance=0}:{entries:LedgerEntry[];month:string;label?:string;openingBalance?:number;}) {
+  const [scope,setScope]=React.useState<"month"|"year"|null>(null);
+  const [format,setFormat]=React.useState<ExportFormat>("xlsx");
+  function exportReport(period:"month"|"year",output:ExportFormat){
+    const year=month.slice(0,4);
+    const keys=period==="month"?[month]:Array.from({length:12},(_,i)=>`${year}-${String(i+1).padStart(2,"0")}`);
+    const selected=entries.filter(e=>period==="month"?e.transaction_date.slice(0,7)===month:e.transaction_date.slice(0,4)===year) as ExportEntry[];
+    const annual=period==="year"?buildYearSummary(entries,year,openingBalance):null;
+    const summary=period==="month"?buildMonthStatement(entries,month,openingBalance):annual!;
+    const filename=safeFilename(label)+"-"+(period==="month"?month:year);
+    const summaryRows:Array<Array<string|number|null>>=period==="month"
+      ?[[label+" · "+monthLabel(month)],["Income (+)",summary.income],["Expenses (−)",-summary.expense],["Net (+/−)",summary.net],["Opening balance",summary.openingBalance],["Closing balance",summary.closingBalance],["Transactions",summary.transactionCount]]
+      :[[label+" · "+year],["Income (+)",summary.income],["Expenses (−)",-summary.expense],["Net (+/−)",summary.net],["Opening balance",summary.openingBalance],["Closing balance",summary.closingBalance],["Transactions",summary.transactionCount],[],["Month","Opening balance","Income (+)","Expenses (−)","Net (+/−)","Closing balance","Transactions"],...annual!.months.map(m=>{const s=buildMonthStatement(entries,m.month,openingBalance);return [m.label,s.openingBalance,m.income,-m.expense,m.net,s.closingBalance,m.transactionCount];})];
+    if(output==="xlsx"){
+      const sheets:Sheet[]=[{name:period==="month"?"Monthly summary":"Year overview",rows:summaryRows}];
+      for(const key of keys){const s=buildMonthStatement(entries,key,openingBalance);const rows=rowsFor(entries.filter(e=>e.transaction_date.slice(0,7)===key) as ExportEntry[]);sheets.push({name:monthLabel(key),rows:[[label+" · "+monthLabel(key)],["Opening balance",s.openingBalance],["Income (+)",s.income],["Expenses (−)",-s.expense],["Net (+/−)",s.net],["Closing balance",s.closingBalance],["Transactions",s.transactionCount],[],...rows]});}
+      downloadWorkbook(filename+".xlsx",sheets);
+    }else{
+      const render=(row:Array<string|number|null>)=>row.map(value=>output==="csv"?csvCell(value):String(value??"")).join(output==="csv"?",":"\t");
+      const block=period==="month"?[...summaryRows.map(render),"",...rowsFor(selected).map(render)]:keys.flatMap(key=>{const s=buildMonthStatement(entries,key,openingBalance);return [monthLabel(key),`Opening balance\t${s.openingBalance}`,`Income (+)\t${s.income}`,`Expenses (−)\t${-s.expense}`,`Net (+/−)\t${s.net}`,`Closing balance\t${s.closingBalance}`,"",...rowsFor(entries.filter(e=>e.transaction_date.slice(0,7)===key) as ExportEntry[]).map(render),""];});
+      const content=period==="month"?block.join("\r\n"):[...summaryRows.map(render),"",...block].join("\r\n");
+      downloadText(filename+(output==="csv"?".csv":".txt"),content,output==="csv"?"text/csv;charset=utf-8":"text/plain;charset=utf-8");
+    }
+    setScope(null);
+  }
+  return <>
+    <div className="flex flex-wrap items-center gap-1.5"><Button type="button" variant="outline" size="sm" onClick={()=>setScope("month")}><Download className="size-4"/>Export month</Button><Button type="button" variant="outline" size="sm" onClick={()=>setScope("year")}><Download className="size-4"/>Export year</Button></div>
+    <Dialog open={scope!==null} onOpenChange={open=>!open&&setScope(null)}><DialogContent className="sm:max-w-md"><DialogHeader><DialogTitle>Download {scope==="year"?"year":"month"} report</DialogTitle><DialogDescription>Choose a format. The report contains signed transactions, notes, due/return details and balances.</DialogDescription></DialogHeader>
+      <div className="grid gap-2 sm:grid-cols-3">{(["xlsx","csv","txt"] as const).map(value=>{const Icon=value==="xlsx"?FileSpreadsheet:FileText;return <button key={value} type="button" onClick={()=>setFormat(value)} aria-pressed={format===value} className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-sm transition hover:bg-accent/50 ${format===value?"border-primary bg-primary/5 ring-1 ring-primary/30":""}`}><Icon className="size-5 text-primary"/>{value.toUpperCase()}</button>;})}</div>
+      {scope==="year"?<p className="text-xs text-muted-foreground">Excel includes a year overview and a separate detailed sheet for every month.</p>:null}
+      <div className="flex justify-end gap-2"><Button variant="ghost" onClick={()=>setScope(null)}>Cancel</Button><Button onClick={()=>scope&&exportReport(scope,format)}><Download/>Download {format.toUpperCase()}</Button></div>
+    </DialogContent></Dialog>
+  </>;
+}
 export function FinanceWorkspaceExportButton({month,transactions,categories,budgets,bills,recurring,holdings}:{
   month:string;transactions:LedgerEntry[];categories:FinanceCategory[];budgets:FinanceBudget[];
   bills:FinanceBill[];recurring:FinanceRecurring[];holdings:FinanceHolding[];

@@ -64,6 +64,7 @@ export default async function FinancePage({
       ) : (
         <FinanceWorkspace
           transactions={dashboard.transactions}
+          allTransactions={dashboard.allTime}
           categories={dashboard.categories}
           projects={await getActiveProjects()}
           budgets={dashboard.budgets}
