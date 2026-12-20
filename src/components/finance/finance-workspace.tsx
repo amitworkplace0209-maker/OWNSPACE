@@ -1316,11 +1316,11 @@ function TransactionList({
               </span>
             </header>
 
-            <ul className="flex flex-col overflow-hidden rounded-xl border bg-card">
+            <ul className="grid gap-2">
               {items.map((transaction) => (
                 <li
                   key={transaction.id}
-                  className="group flex items-center gap-3 border-b border-border/50 p-3 transition last:border-0 hover:bg-accent/30"
+                  className="group flex flex-wrap items-start gap-3 rounded-xl border bg-card p-3 shadow-sm transition hover:-translate-y-px hover:border-primary/25 hover:shadow-md sm:flex-nowrap"
                 >
                   {!readOnly ? (
                     <Checkbox
@@ -1348,7 +1348,7 @@ function TransactionList({
                   </span>
 
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
+                    <p className="truncate text-sm font-semibold">
                       {transaction.description || transaction.category?.name || "Transaction"}
                     </p>
                     <p className="truncate text-[11px] text-muted-foreground">
@@ -1366,12 +1366,23 @@ function TransactionList({
                         .filter(Boolean)
                         .join(" ")}
                     </p>
+                    {[transaction.counterparty ? `Who: ${transaction.counterparty}` : null,
+                      transaction.reason ? `Why: ${transaction.reason}` : null,
+                      transaction.return_expected ? `Return expected${transaction.return_due_date ? ` by ${new Date(`${transaction.return_due_date}T00:00:00`).toLocaleDateString()}` : " · date not fixed"}` : null,
+                      transaction.notes ? `Note: ${transaction.notes}` : null]
+                      .filter(Boolean).length ? <div className="mt-2 grid gap-x-4 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
+                        {[transaction.counterparty ? `Who: ${transaction.counterparty}` : null,
+                          transaction.reason ? `Why: ${transaction.reason}` : null,
+                          transaction.return_expected ? `Return: ${formatCurrency(Math.max(0, Number(transaction.amount) - Number(transaction.returned_amount ?? 0)), CURRENCY)} remaining${transaction.return_due_date ? ` · due ${new Date(`${transaction.return_due_date}T00:00:00`).toLocaleDateString()}` : " · date not fixed"}` : null,
+                          transaction.notes ? `Note: ${transaction.notes}` : null]
+                          .filter(Boolean).map((detail) => <p key={detail} className="break-words">{detail}</p>)}
+                      </div> : null}
                   </div>
 
                   <span
                     className={cn(
                       "shrink-0 text-sm font-medium tabular-nums",
-                      transaction.type === "income" ? "text-success" : "text-foreground"
+                      transaction.type === "income" ? "text-success" : "text-destructive"
                     )}
                   >
                     {formatSignedCurrency(
