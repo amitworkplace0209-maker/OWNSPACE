@@ -13,6 +13,7 @@ import {
   writeRowCache,
 } from "@/lib/offline/row-cache.client";
 import { replayRowOp } from "@/lib/offline/row-replay";
+import { isCloudSyncEnabled } from "@/lib/offline/cloud-sync-preference.client";
 
 /**
  * Offline durability for any list of rows.
@@ -74,6 +75,19 @@ export function useOfflineRows<T extends CachedRow>({
   const [queuedCount, setQueuedCount] = React.useState(0);
   const [offlineReady, setOfflineReady] = React.useState(false);
   const [manualSync, setManualSync] = React.useState(0);
+  const [cloudSyncEnabled, setCloudSyncEnabled] = React.useState(true);
+
+  React.useEffect(() => {
+    if (!userId) return;
+    const refresh = () => setCloudSyncEnabled(isCloudSyncEnabled(userId));
+    refresh();
+    window.addEventListener("ownspece:cloud-sync-preference", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("ownspece:cloud-sync-preference", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [userId]);
 
   // Persist every fresh payload so a cold or offline start has real content.
   React.useEffect(() => {
@@ -117,6 +131,7 @@ export function useOfflineRows<T extends CachedRow>({
         void requestRowBackgroundSync();
         return;
       }
+      if (!cloudSyncEnabled) return;
 
       try {
         const result = await replayRowOp({
@@ -146,7 +161,7 @@ export function useOfflineRows<T extends CachedRow>({
         // visible and the queue retries on reconnect; nothing is silently lost.
       }
     },
-    [entity, router, rows, userId, validateRow]
+    [cloudSyncEnabled, entity, router, rows, userId, validateRow]
   );
 
   // --- Replay ---------------------------------------------------------------
@@ -159,7 +174,7 @@ export function useOfflineRows<T extends CachedRow>({
    * flushed — and again every time the connection returns.
    */
   React.useEffect(() => {
-    if (!enabled || !userId || !online) return;
+    if (!enabled || !userId || !online || !cloudSyncEnabled) return;
 
     let cancelled = false;
 
@@ -193,7 +208,7 @@ export function useOfflineRows<T extends CachedRow>({
     return () => {
       cancelled = true;
     };
-  }, [enabled, entity, manualSync, online, router, userId, validateRow]);
+  }, [cloudSyncEnabled, enabled, entity, manualSync, online, router, userId, validateRow]);
 
   const syncNow = React.useCallback(() => setManualSync((tick) => tick + 1), []);
 

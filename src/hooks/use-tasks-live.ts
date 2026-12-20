@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { setTaskStatusAction, setTaskPriorityAction, setTaskProgressAction } from "@/lib/actions/tasks";
 import { replayTaskWriteAction } from "@/lib/actions/tasks-offline";
+import { isCloudSyncEnabled } from "@/lib/offline/cloud-sync-preference.client";
 import { announceSyncChange, SYNC_REQUEST_EVENT } from "@/lib/offline/sync-events";
 import { recordSyncSuccess } from "@/lib/offline/sync-status.client";
 import {
@@ -94,6 +95,19 @@ export function useTasksLive({
   const [deleted, setDeleted] = React.useState<Set<string>>(new Set());
   const [queuedCount, setQueuedCount] = React.useState(0);
   const [manualSync, setManualSync] = React.useState(0);
+  const [cloudSyncEnabled, setCloudSyncEnabled] = React.useState(true);
+
+  React.useEffect(() => {
+    if (!userId) return;
+    const refresh = () => setCloudSyncEnabled(isCloudSyncEnabled(userId));
+    refresh();
+    window.addEventListener("ownspece:cloud-sync-preference", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("ownspece:cloud-sync-preference", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [userId]);
 
   // Persist every fresh server payload so the next cold or offline start has
   // something real to render.
@@ -323,7 +337,7 @@ const channel = supabase
    * covers the user pressing "Retry" in the offline banner.
    */
   React.useEffect(() => {
-    if (!enabled || !userId || !online) return;
+    if (!enabled || !userId || !online || !cloudSyncEnabled) return;
 
     let cancelled = false;
 
@@ -379,7 +393,7 @@ const channel = supabase
     return () => {
       cancelled = true;
     };
-  }, [enabled, manualSync, online, router, userId]);
+  }, [cloudSyncEnabled, enabled, manualSync, online, router, userId]);
 
   const syncNow = React.useCallback(
     () => setManualSync((tick) => tick + 1),

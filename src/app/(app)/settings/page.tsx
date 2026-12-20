@@ -21,6 +21,7 @@ import {
   type LockSettings,
 } from "@/components/security/app-lock-settings";
 import { DeviceUnlockSettings } from "@/components/security/device-unlock-settings";
+import { CloudSyncSettings } from "@/components/settings/cloud-sync-settings";
 import Link from "next/link";
 import { AlarmClock, BellRing } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -137,6 +138,16 @@ export default async function SettingsPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <Card id="cloud-storage" className="scroll-mt-20">
+          <CardHeader>
+            <CardTitle>Cloud storage &amp; sync</CardTitle>
+            <CardDescription>See where Ownspece saves data and control pending offline uploads.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <CloudSyncSettings userId={user.id} />
+          </CardContent>
+        </Card>
+
         <Card id="pwa" className="scroll-mt-20">
           <CardHeader>
             <CardTitle>App &amp; offline</CardTitle>

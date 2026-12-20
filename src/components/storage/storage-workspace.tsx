@@ -15,6 +15,8 @@ import {
   HardDrive,
   Link2,
   Search,
+  Settings2,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -205,6 +207,52 @@ export function StorageWorkspace({
 
   return (
     <div className="flex flex-col gap-6">
+      <section className="overflow-hidden rounded-2xl border bg-gradient-to-br from-sky-500/10 via-card to-violet-500/10 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b px-4 py-4 sm:px-5">
+          <div className="flex items-start gap-3">
+            <span className="grid size-10 place-items-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-300">
+              <ShieldCheck className="size-5" />
+            </span>
+            <div>
+              <h2 className="font-semibold">Supabase cloud overview</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Live data we can read, alongside Supabase&apos;s published Free plan allowance.
+              </p>
+            </div>
+          </div>
+          <Link href="/settings#cloud-storage">
+            <Button variant="outline" size="sm"><Settings2 /> Sync settings</Button>
+          </Link>
+        </div>
+        <div className="grid gap-3 p-3 sm:grid-cols-3 sm:p-4">
+          <QuotaTile
+            title="File storage"
+            used={bucket.unavailable ? null : bucket.storedBytes}
+            limit={1024 ** 3}
+            usedLabel={bucket.unavailable ? "Could not read your files" : `${formatFileSize(bucket.storedBytes)} · ${bucket.storedCount} files in your account`}
+            note="Free plan reference: 1 GB per organization. This app can see your files, not every project’s total."
+          />
+          <QuotaTile
+            title="Database"
+            used={storageReport?.databaseBytes ?? null}
+            limit={500 * 1024 ** 2}
+            usedLabel={storageReport?.databaseBytes != null ? `${formatFileSize(storageReport.databaseBytes)} used across this project` : "Live project size unavailable"}
+            note="Free plan reference: 500 MB per project. Live size is read from the connected database."
+          />
+          <div className="rounded-xl border bg-background/75 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium">Monthly data transfer</p>
+              <span className="rounded-full bg-violet-500/10 px-2 py-0.5 text-[11px] font-medium text-violet-600 dark:text-violet-300">Free reference</span>
+            </div>
+            <p className="mt-3 text-2xl font-semibold">5 GB + 5 GB</p>
+            <p className="mt-1 text-xs text-muted-foreground">5 GB uncached and 5 GB cached egress. Current month usage needs Supabase billing access, so it is not guessed here.</p>
+          </div>
+        </div>
+        <p className="px-4 pb-4 text-xs text-muted-foreground sm:px-5">
+          Allowances shown are the published Free plan. Your project&apos;s actual plan and billing usage are not exposed to the app; check Supabase Dashboard → Organization → Usage for exact remaining quota.
+        </p>
+      </section>
+
       <StatStrip items={statItems} activeId={source === "drive" ? "drive" : "supabase"} />
 
       <WorkspaceToolbar
@@ -665,6 +713,37 @@ export function StorageWorkspace({
           )}
         </section>
       ) : null}
+    </div>
+  );
+}
+
+function QuotaTile({
+  title,
+  used,
+  limit,
+  usedLabel,
+  note,
+}: {
+  title: string;
+  used: number | null;
+  limit: number;
+  usedLabel: string;
+  note: string;
+}) {
+  const percent = used === null ? null : clampedPercent(used, limit);
+  return (
+    <div className="rounded-xl border bg-background/75 p-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-medium">{title}</p>
+        <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-600 dark:text-sky-300">Free reference</span>
+      </div>
+      <p className="mt-3 text-2xl font-semibold">{formatFileSize(limit)}</p>
+      <p className="mt-1 min-h-8 text-xs text-muted-foreground">{usedLabel}</p>
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" aria-label={`${title} usage`}>
+        {percent !== null ? <div className="h-full rounded-full bg-gradient-to-r from-sky-500 to-violet-500" style={{ width: `${percent}%` }} /> : null}
+      </div>
+      <p className="mt-1.5 text-[11px] text-muted-foreground">{percent === null ? "Remaining: unavailable" : `${percent}% of reference allowance · project remaining is not verified`}</p>
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{note}</p>
     </div>
   );
 }
