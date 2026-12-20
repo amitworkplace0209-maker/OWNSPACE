@@ -1,8 +1,9 @@
 {
-  "crons": [
-    {
+  "schedules": {
+    "reminder-sweep": {
       "path": "/api/cron/reminders",
-      "schedule": "0 0 * * *"
+      "schedule": "*/15 * * * *",
+      "requestMethod": "GET"
     }
-  ]
+  }
 }
