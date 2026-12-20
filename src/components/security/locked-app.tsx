@@ -11,10 +11,9 @@ import { AppLockGate } from "@/components/security/app-lock-gate";
  * is read on the server and passed in, so the very first paint already knows
  * whether a lock exists.
  *
- * The three ways in are decided by the lock screen itself: the account's MPIN,
- * a device PIN kept on this machine, and the device's own fingerprint. This
- * device's copy of the MPIN is read by the lock screen, so it can unlock with
- * no connection at all.
+ * The two ways in are decided by the lock screen itself: the device's own
+ * fingerprint, and the account's MPIN. This device's copy of the MPIN is read
+ * by the lock screen, so it can unlock with no connection at all.
  */
 export function LockedApp({
   lockEnabled,

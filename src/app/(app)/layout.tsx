@@ -113,7 +113,9 @@ export default async function AppLayout({
       <CommandPalette />
       {/* Mounted here, not on the reminders page, because a reminder that only
           alerts you while you are already looking at reminders is not a
-          reminder. Renders nothing; it owns the tick and the toast. */}
+          reminder. It stays inside the lock on purpose: a toast must never
+          surface a reminder title from behind a lock nobody opened. Renders
+          nothing; it owns the tick and the toast. */}
       <ReminderNotifier reminders={fireableReminders} userId={user.id} />
     </SidebarProvider>
     </LockedApp>

@@ -135,7 +135,8 @@ export function AppLockSettings({
             App lock
           </CardTitle>
           <CardDescription>
-            Lock Ownspece with your MPIN. If fingerprint or a device PIN is set below, it can unlock the app without typing the MPIN each time.
+            Lock Ownspece with your MPIN. If fingerprint is set up below, it can
+            unlock the app without typing the MPIN each time.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -146,7 +147,7 @@ export function AppLockSettings({
               </p>
               <p className="text-xs text-muted-foreground">
                 {settings.lockEnabled
-                  ? "Your enrolled fingerprint or device PIN opens the lock first; MPIN remains the secure backup."
+                  ? "Your enrolled fingerprint opens the lock first; MPIN remains the secure backup."
                   : "Anyone who opens Ownspece on this device can read everything."}
               </p>
             </div>
@@ -323,9 +324,9 @@ export function AppLockSettings({
           <CardDescription>
             Ownspece keeps a derived copy of the same MPIN on this device, so the
             lock screen opens without a connection. It is written whenever the MPIN
-            changes, and removed when you sign out. A fingerprint or a device
-            PIN — both set under <span className="font-medium text-foreground">This device</span> —
-            is faster still.
+            changes, and removed when you sign out. A fingerprint set under{" "}
+            <span className="font-medium text-foreground">This device</span> is
+            faster still.
           </CardDescription>
         </CardHeader>
         <CardContent>

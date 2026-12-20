@@ -406,10 +406,10 @@ export async function signOutAction(): Promise<void> {
   const supabase = await createClient();
 
   // The device's own copy of this account — the offline caches, the derived
-  // MPIN, the device PIN and the fingerprint enrolment — is deleted by
-  // `signOutOnDevice`, in the browser. It cannot be done here: those live in
-  // IndexedDB and localStorage, and a server action runs where neither
-  // exists. See `lib/auth/sign-out.client.ts`.
+  // MPIN and the fingerprint enrolment (plus any leftover device PIN from an
+  // older build) — is deleted by `signOutOnDevice`, in the browser. It cannot
+  // be done here: those live in IndexedDB and localStorage, and a server action
+  // runs where neither exists. See `lib/auth/sign-out.client.ts`.
   await supabase.auth.signOut();
   redirect("/login");
 }

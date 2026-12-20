@@ -1512,7 +1512,10 @@ input:focus, textarea:focus, select:focus {
 /* App Shell */
 .app-shell {
   display: flex;
-  min-height: 100vh;
+  /* The dynamic viewport, not 100vh: an installed app has no browser chrome to
+     scroll away, and the on-screen keyboard shrinks this unit in browsers that
+     resize the content viewport. */
+  min-height: 100dvh;
 }
 
 .app-content {
@@ -1754,6 +1757,57 @@ select:focus-visible,
 textarea:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+/* ============================================================================
+   Installed-app feel
+   Small rules that make a PWA stop behaving like a web page: no double-tap
+   zoom delay, no grey flash on tap, no rubber-band or pull-to-refresh behind
+   the app, no iOS focus zoom, and layout measured against the real viewport.
+   ============================================================================ */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Chrome on Android turns a downward swipe at the top of the page into a
+   reload, which throws away whatever form the user was typing into. The app
+   scrolls inside its own panes, so the gesture has nothing left to do here. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
+body {
+  /* The blue flash on every tap is the most web-looking detail left. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Double-tap zoom waits ~300ms to see whether a second tap is coming. Every
+   control here is a single tap, so the wait can go. `manipulation` still
+   allows pinch-to-zoom, which is deliberately left working. */
+a,
+button,
+label,
+select,
+summary,
+input,
+textarea,
+[role="button"],
+[role="tab"] {
+  touch-action: manipulation;
+}
+
+/* iOS zooms the whole page when a focused control is under 16px, leaving the
+   user staring at a magnified corner of a form. 16px is the threshold, not a
+   style choice. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* Respect the OS-level reduced motion preference. */

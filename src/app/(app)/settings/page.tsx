@@ -177,7 +177,8 @@ export default async function SettingsPage() {
         <div>
           <h2 className="text-base font-semibold tracking-tight">Security</h2>
           <p className="text-sm text-muted-foreground">
-            Protect Ownspece with an MPIN, fingerprint or device PIN. Fingerprint and device PIN can unlock it without retyping your MPIN.
+            Protect Ownspece with an MPIN and fingerprint. Fingerprint can unlock
+            it without retyping your MPIN.
           </p>
         </div>
         <AppLockSettings settings={lockSettings} userId={user.id} />
@@ -190,9 +191,8 @@ export default async function SettingsPage() {
         <div>
           <h2 className="text-base font-semibold tracking-tight">This device</h2>
           <p className="text-sm text-muted-foreground">
-            Unlock with your fingerprint, or with a PIN that stays on this
-            machine. Both are faster than typing your MPIN, and neither ever
-            leaves the device.
+            Unlock with your fingerprint. It is faster than typing your MPIN,
+            and the key never leaves the device.
           </p>
         </div>
         <DeviceUnlockSettings userId={user.id} />

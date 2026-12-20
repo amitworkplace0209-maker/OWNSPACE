@@ -42,7 +42,7 @@ import { FINANCE_KINDS, type FinanceCategoryType, type FinanceKind } from "@/typ
 import { cn } from "cn";
 
 const selectClass =
-  "h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none";
+  "h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none sm:h-9 sm:text-sm";
 
 /** The books, as pickable options. `cash_bank` is listed first — it is "Hisab". */
 const BOOK_CHOICES: FinanceKind[] = [...FINANCE_KINDS];
@@ -160,7 +160,6 @@ export function CategoryFormDialog({
                   onChange={(event) => setName(event.target.value)}
                   placeholder="e.g. Ghar ka kirana"
                   required
-                  autoFocus
                 />
               </FormField>
 
@@ -468,7 +467,6 @@ export function OpeningBalanceDialog({
                 defaultValue={current || ""}
                 placeholder="0"
                 required
-                autoFocus
               />
             </div>
             <p className="mt-1 text-xs text-muted-foreground">

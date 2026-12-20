@@ -641,7 +641,7 @@ export function FinanceWorkspace({
               }
             })
           }
-          onEdit={(bill) => setBillForm(bill)}
+          onEdit={(bill) => setBillForm(bill ?? null)}
           onDelete={(bill) =>
             startTransition(async () => {
               const result = await deleteBillAction(bill.id);
@@ -661,7 +661,7 @@ export function FinanceWorkspace({
           readOnly={readOnly}
           pending={pending}
           onGenerate={generateRecurring}
-          onEdit={(rule) => setRecurringForm(rule)}
+          onEdit={(rule) => setRecurringForm(rule ?? null)}
           onDelete={(rule) =>
             startTransition(async () => {
               const result = await deleteRecurringAction(rule.id);
@@ -680,7 +680,7 @@ export function FinanceWorkspace({
           holdings={holdingValues}
           portfolio={portfolio}
           readOnly={readOnly}
-          onEdit={(holding) => setHoldingForm(holding)}
+          onEdit={(holding) => setHoldingForm(holding ?? null)}
           onPrice={(holding, price) =>
             startTransition(async () => {
               const result = await updateHoldingPriceAction(holding.id, price);
@@ -2073,7 +2073,7 @@ function Stat({
 // ---------------------------------------------------------------------------
 
 const selectClass =
-  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none dark:bg-input/30";
+  "h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none sm:h-8 sm:text-sm dark:bg-input/30";
 
 function TransactionFormDialog({
   open,
@@ -2171,7 +2171,6 @@ function TransactionFormDialog({
                   defaultValue={transaction?.amount ?? ""}
                   placeholder="—0.00"
                   required
-                  autoFocus
                 />
               </div>
             </FormField>
@@ -2359,7 +2358,6 @@ function BudgetFormDialog({
                 defaultValue={budget?.amount ?? ""}
                 placeholder="20000"
                 required
-                autoFocus
               />
             </div>
           </FormField>
@@ -2436,7 +2434,6 @@ function BillFormDialog({
               defaultValue={bill?.name ?? ""}
               placeholder="e.g. Rent"
               required
-              autoFocus
             />
           </FormField>
 
@@ -2610,7 +2607,6 @@ function RecurringFormDialog({
               defaultValue={rule?.name ?? ""}
               placeholder="e.g. Salary"
               required
-              autoFocus
             />
           </FormField>
 
@@ -2818,7 +2814,6 @@ function HoldingFormDialog({
                 defaultValue={holding?.symbol ?? ""}
                 placeholder="RELIANCE"
                 required
-                autoFocus
               />
             </FormField>
             <FormField label="Name">

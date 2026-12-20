@@ -46,9 +46,10 @@ export function useNotificationActions({
 
       try {
         if (action === "dismiss") {
-          // Swiping a reminder away must not silently complete it. Only an
-          // in-app notification row is marked read by a dismissal.
-          if (entityId && type !== "reminder") {
+          // Swiping a reminder away must not silently complete it, and for a
+          // task or project alert the entity id is not a notification id at
+          // all. Only a system alert carries the inbox row it came from.
+          if (entityId && type === "system") {
             await markNotificationReadAction(entityId);
           }
           onHandled?.();

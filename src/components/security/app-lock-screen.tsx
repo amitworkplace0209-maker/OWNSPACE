@@ -8,7 +8,6 @@ import {
   Fingerprint,
   Loader2,
   Lock,
-  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,16 +22,12 @@ import {
 } from "@/lib/security/local-mpin.client";
 import {
   hasBiometric,
-  hasDevicePin,
   subscribeToDeviceUnlock,
   verifyBiometric,
-  verifyDevicePin,
 } from "@/lib/security/device-unlock.client";
 import { MPIN_MAX } from "@/lib/security/mpin";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "cn";
-
-type UnlockMode = "mpin" | "device";
 
 /**
  * The lock screen.
@@ -42,15 +37,13 @@ type UnlockMode = "mpin" | "device";
  * data behind it never reaches the DOM, so this is a sibling of the app rather
  * than a layer over it.
  *
- * Three ways in, in the order they are offered:
+ * Two ways in, in the order they are offered:
  *
  *  1. **The device's fingerprint.** The machine's own secure hardware, asked
  *     once and remembered. Nothing about it reaches the server: the key is in
  *     the device and the public half never leaves it.
- *  2. **A device PIN.** A number set on this machine, kept here and nowhere
- *     else.
- *  3. **The account MPIN.** The one that travels, that works on any device,
- *     and that is the fallback when the other two are not set up.
+ *  2. **The account MPIN.** The one that travels, that works on any device,
+ *     and that is the fallback when the fingerprint is not set up.
  *
  * The native password input uses the device's numeric keyboard on phones and
  * accepts a physical keyboard or number pad on desktop.
@@ -63,7 +56,6 @@ export function AppLockScreen({
   onUnlocked: () => void;
 }) {
   const router = useRouter();
-  const [mode, setMode] = React.useState<UnlockMode>("mpin");
   const [pin, setPin] = React.useState("");
   const [showCode, setShowCode] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -74,19 +66,13 @@ export function AppLockScreen({
   const [resetEmail, setResetEmail] = React.useState("");
 
   /**
-   * What this device can offer besides the MPIN.
+   * Whether this device can offer its fingerprint.
    *
    * Read through `useSyncExternalStore` rather than state set from an effect:
-   * both answers are facts about this browser's storage, which does not exist
+   * the answer is a fact about this browser's storage, which does not exist
    * on the server, so the server snapshot has to be a fixed "no" or hydration
    * fails. The same shape the unlock token uses, and for the same reason.
    */
-  const devicePinReady = React.useSyncExternalStore(
-    subscribeToDeviceUnlock,
-    () => hasDevicePin(userId),
-    () => false
-  );
-
   const biometricReady = React.useSyncExternalStore(
     subscribeToDeviceUnlock,
     () => hasBiometric(userId),
@@ -153,10 +139,7 @@ export function AppLockScreen({
     setChecking(true);
     setError(null);
 
-    const outcome =
-      mode === "device"
-        ? await attemptDeviceUnlock(userId, pin)
-        : await attemptUnlock(userId, pin);
+    const outcome = await attemptUnlock(userId, pin);
     setChecking(false);
 
     if (outcome.ok) {
@@ -193,9 +176,7 @@ export function AppLockScreen({
           {biometricReady && !showCode
             ? "Welcome back. Unlock securely with this device."
             : biometricReady
-            ? "Fingerprint unlock is ready; use your code as a backup."
-            : mode === "device"
-            ? "Enter this device's PIN to continue."
+            ? "Fingerprint unlock is ready; use your MPIN as a backup."
             : "Enter your MPIN to continue."}
         </p>
       </div>
@@ -227,11 +208,11 @@ export function AppLockScreen({
         type="password"
         inputMode="numeric"
         autoComplete="off"
-        name="device-unlock-code"
-        aria-label={mode === "device" ? "Device PIN" : "MPIN"}
+        name="mpin"
+        aria-label="MPIN"
         disabled={locked || checking}
         maxLength={MPIN_MAX}
-        placeholder={mode === "device" ? "Device PIN" : "Enter MPIN"}
+        placeholder="Enter MPIN"
         enterKeyHint="go"
         value={pin}
         onChange={(event) => {
@@ -281,37 +262,14 @@ export function AppLockScreen({
         </Button>
       ) : null}
 
-      {/* The other ways in. Only shown when they exist — a link to a device PIN
-          that was never set up is a dead end. */}
+      {/* The other way in. Only shown when it exists. */}
       {!locked && biometricReady && !showCode ? (
         <button
           type="button"
-          onClick={() => {
-            setMode("mpin");
-            setShowCode(true);
-          }}
+          onClick={() => setShowCode(true)}
           className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
         >
           Use MPIN instead
-        </button>
-      ) : null}
-
-      {!locked && (devicePinReady || mode === "device") ? (
-        <button
-          type="button"
-          onClick={() => {
-            setMode(mode === "device" ? "mpin" : "device");
-            setShowCode(true);
-            setPin("");
-            setError(null);
-          }}
-          className={cn(
-            "inline-flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4",
-            "transition-colors hover:text-foreground hover:underline"
-          )}
-        >
-          <ShieldCheck aria-hidden="true" className="size-3.5" />
-          {mode === "device" ? "Use my MPIN instead" : "Use this device's PIN instead"}
         </button>
       ) : null}
 
@@ -432,26 +390,6 @@ export async function attemptUnlock(userId: string, pin: string): Promise<Unlock
     error: result.error ?? "That MPIN is not right.",
     lockedUntil: result.lockedUntil ?? null,
   };
-}
-
-/**
- * One device-PIN check.
- *
- * Entirely local: the device PIN never leaves this machine, so there is no
- * server to ask and nothing to record. A wrong PIN is simply wrong.
- */
-export async function attemptDeviceUnlock(
-  userId: string,
-  pin: string
-): Promise<UnlockAttempt> {
-  const result = await verifyDevicePin(userId, pin).catch(() => false as boolean | null);
-
-  if (result === true) return { ok: true };
-  if (result === null) {
-    return { ok: false, error: "This device has no PIN set up." };
-  }
-
-  return { ok: false, error: "That is not this device's PIN." };
 }
 
 /** Shown while the lock state is being read, before anything else renders. */

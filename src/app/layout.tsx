@@ -49,6 +49,9 @@ export const viewport: Viewport = {
   // Deliberately no `maximumScale`. Pinning zoom to 1 breaks pinch-to-zoom and
   // the WCAG 1.4.4 resize requirement on every mobile browser.
   viewportFit: "cover",
+  // The on-screen keyboard resizes the content instead of sliding over it, so a
+  // focused field in a dialog stays visible instead of being covered by it.
+  interactiveWidget: "resizes-content",
 };
 
 /**

@@ -1146,7 +1146,7 @@ function ReminderRow({
   return (
     <li
       className={cn(
-        "group flex items-start gap-3 border-b border-border/50 p-3 transition last:border-0 hover:bg-accent/30",
+        "group flex flex-wrap items-start gap-3 border-b border-border/50 p-3 transition last:border-0 hover:bg-accent/30",
         state === "overdue" && "bg-destructive/5",
         done && "opacity-60",
         !item.is_enabled && !done && "opacity-70"
@@ -1257,7 +1257,7 @@ function ReminderRow({
       </div>
 
       {!readOnly ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-1">
+        <div className="flex shrink-0 flex-wrap items-center gap-1 max-sm:ml-auto max-sm:w-full max-sm:justify-end">
           {live && !done ? (
             <SnoozeMenu
               item={item}

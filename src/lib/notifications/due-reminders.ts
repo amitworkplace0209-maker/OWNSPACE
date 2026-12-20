@@ -21,6 +21,8 @@ type DueReminder = {
   description: string | null;
   project_id: string | null;
   remind_at: string;
+  snoozed_until: string | null;
+  status: string;
   priority: string | null;
   is_enabled: boolean;
   advance_minutes: number | null;
@@ -44,27 +46,58 @@ export async function processDueRemindersForUser({
 }): Promise<DueSweepResult> {
   const horizon = new Date(now.getTime() + DUE_REMINDER_HORIZON_MS).toISOString();
 
-  const { data: candidates, error: fetchErr } = await supabase
-    .from("reminders")
-    .select(
-      "id, title, description, project_id, remind_at, status, priority, is_enabled, advance_minutes, repeat_rule, repeat_interval, repeat_until, repeat_days, notification_channels"
-    )
-    .eq("user_id", userId)
-    .eq("status", "pending")
-    .eq("is_enabled", true)
-    .lte("remind_at", horizon)
-    .order("remind_at", { ascending: true })
-    .limit(200);
+  const columns =
+    "id, title, description, project_id, remind_at, snoozed_until, status, priority, is_enabled, advance_minutes, repeat_rule, repeat_interval, repeat_until, repeat_days, notification_channels";
+
+  // Two reads rather than one, because the two kinds are due by different
+  // clocks: a pending reminder by its own time (within the horizon, so a
+  // repeating one can be moved forward), a snoozed one by the snooze target the
+  // user chose. A single query would need an OR over both columns, and the
+  // snoozed row would still be filtered out by the horizon on `remind_at`.
+  const [{ data: pendingRows, error: fetchErr }, { data: snoozedRows }] = await Promise.all([
+    supabase
+      .from("reminders")
+      .select(columns)
+      .eq("user_id", userId)
+      .eq("status", "pending")
+      .eq("is_enabled", true)
+      .lte("remind_at", horizon)
+      .order("remind_at", { ascending: true })
+      .limit(200),
+    // Without this, a snoozed reminder only ever fired while the app was open:
+    // the client scheduler knows about Snoozed, the server sweep did not.
+    supabase
+      .from("reminders")
+      .select(columns)
+      .eq("user_id", userId)
+      .eq("status", "snoozed")
+      .eq("is_enabled", true)
+      .lte("snoozed_until", now.toISOString())
+      .order("snoozed_until", { ascending: true })
+      .limit(200),
+  ]);
 
   if (fetchErr) {
     return { error: friendlyError(fetchErr, "Could not fetch reminders."), count: 0 };
   }
 
+  const candidates = [...(pendingRows ?? []), ...(snoozedRows ?? [])];
   let fired = 0;
 
-  for (const row of candidates ?? []) {
+  for (const row of candidates) {
     const reminder = row as DueReminder;
-    if (fireTime({ remind_at: reminder.remind_at, advance_minutes: reminder.advance_minutes ?? 0 }).getTime() > now.getTime()) {
+
+    // A snoozed reminder fires at the time the user picked, not at the
+    // original schedule it was snoozed from.
+    const dueAt =
+      reminder.status === "snoozed"
+        ? new Date(reminder.snoozed_until ?? "")
+        : fireTime({
+            remind_at: reminder.remind_at,
+            advance_minutes: reminder.advance_minutes ?? 0,
+          });
+
+    if (Number.isNaN(dueAt.getTime()) || dueAt.getTime() > now.getTime()) {
       continue;
     }
 
@@ -109,14 +142,23 @@ export async function processDueRemindersForUser({
       });
     }
 
-    const next = nextOccurrence(reminder.remind_at, {
+    const repeat = {
       repeat_rule: (reminder.repeat_rule ?? "none") as ReminderRepeat,
       repeat_interval: reminder.repeat_interval,
       repeat_until: reminder.repeat_until,
       repeat_days: Array.isArray(reminder.repeat_days)
         ? reminder.repeat_days.map(Number).filter(Number.isInteger)
         : undefined,
-    });
+    };
+
+    // Skip occurrences that came and went while nobody was looking. Without
+    // this, a daily reminder after a week away fires once per sweep until it
+    // catches up, and a snoozed one fires again immediately on the next sweep
+    // because its original date is already in the past.
+    let next = nextOccurrence(reminder.remind_at, repeat);
+    for (let guard = 0; next && new Date(next).getTime() <= now.getTime() && guard < 500; guard += 1) {
+      next = nextOccurrence(next, repeat);
+    }
 
     if (next) {
       await supabase

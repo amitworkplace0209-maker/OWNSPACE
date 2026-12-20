@@ -59,7 +59,7 @@ const IS_DEV =
   self.location.hostname === "127.0.0.1" ||
   self.location.hostname === "[::1]";
 
-const VERSION = IS_DEV ? "ownspece-dev" : "ownspece-v7";
+const VERSION = IS_DEV ? "ownspece-dev" : "ownspece-v8";
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const META_CACHE = `${VERSION}-meta`;
@@ -698,9 +698,11 @@ self.addEventListener("notificationclick", (event) => {
           return client.focus();
         }
 
-        // Nothing open: park it so the next launch can apply it.
+        // Nothing open: park it so the launch below can apply it, then open
+        // the app. Parking alone made the button look broken from a closed
+        // app: the intent was saved, but nothing appeared to happen.
         await rememberAction(record);
-        return undefined;
+        return self.clients.openWindow(target);
       })()
     );
     return;
